@@ -1,4 +1,3 @@
-
 const supplierService = require('../service/supplierService');
 
 const getSuppliers = async (req, res) => {
@@ -7,13 +6,16 @@ const getSuppliers = async (req, res) => {
 };
 
 const getSupplierById = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
     const supplier = await supplierService.getSupplierById(id);
+
     res.status(200).json(supplier);
 };
 
 const createSupplier = async (req, res) => {
-    const supplier = await supplierService.createSupplier(req.body);
+    const supplier = await supplierService.createSupplier(
+        req.validatedData.body
+    );
 
     res.status(201).json({
         message: 'Supplier created successfully',
@@ -22,8 +24,12 @@ const createSupplier = async (req, res) => {
 };
 
 const updateSupplier = async (req, res) => {
-    const { id } = req.params;
-    const supplier = await supplierService.updateSupplier(id, req.body);
+    const { id } = req.validatedData.params;
+
+    const supplier = await supplierService.updateSupplier(
+        id,
+        req.validatedData.body
+    );
 
     res.status(200).json({
         message: 'Supplier updated successfully',
@@ -32,7 +38,7 @@ const updateSupplier = async (req, res) => {
 };
 
 const deleteSupplier = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
     const supplier = await supplierService.deleteSupplier(id);
 
     res.status(200).json({

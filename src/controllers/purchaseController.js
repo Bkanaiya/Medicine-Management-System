@@ -1,4 +1,3 @@
-
 const purchaseService = require('../service/purchaseService');
 
 const getPurchases = async (req, res) => {
@@ -7,13 +6,16 @@ const getPurchases = async (req, res) => {
 };
 
 const getPurchaseById = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
     const purchaseDetails = await purchaseService.getPurchaseById(id);
+
     res.status(200).json(purchaseDetails);
 };
 
 const createPurchase = async (req, res) => {
-    const purchase = await purchaseService.createPurchase(req.body);
+    const purchase = await purchaseService.createPurchase(
+        req.validatedData.body
+    );
 
     res.status(201).json({
         message: 'Purchase created successfully',
@@ -22,8 +24,12 @@ const createPurchase = async (req, res) => {
 };
 
 const updatePurchase = async (req, res) => {
-    const { id } = req.params;
-    const purchase = await purchaseService.updatePurchase(id, req.body);
+    const { id } = req.validatedData.params;
+
+    const purchase = await purchaseService.updatePurchase(
+        id,
+        req.validatedData.body
+    );
 
     res.status(200).json({
         message: 'Purchase updated successfully',
