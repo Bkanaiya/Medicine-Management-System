@@ -13,7 +13,7 @@ const getMedicineById = async (req, res) => {
 };
 
 const CreateMedicine = async (req, res) => {
-    const medicine = await medicineService.createMedicine(req.body);
+    const medicine = await medicineService.createMedicine(req.validatedData.body);
 
     res.status(201).json({
         message: 'Medicine created successfully',
@@ -22,9 +22,10 @@ const CreateMedicine = async (req, res) => {
 };
 
 const updateMedicine = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
+
     const medicine = await medicineService.updateMedicine({
-        ...req.body,
+        ...req.validatedData.body,
         id
     });
 
@@ -33,7 +34,6 @@ const updateMedicine = async (req, res) => {
         medicine
     });
 };
-
 const deleteMedicine = async (req, res) => {
     const { id } = req.params;
     const medicine = await medicineService.deleteMedicine(id);

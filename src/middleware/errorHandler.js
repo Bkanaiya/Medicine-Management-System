@@ -9,6 +9,13 @@ const errorHandler = (err, req, res, next) => {
         });
     }
 
+    if (err.details) {
+        return res.status(err.statusCode || 400).json({
+            message: err.message,
+            errors: err.details
+        });
+    }
+
     const statusCode = err.statusCode || err.status || 500;
 
     if (statusCode >= 500) {
