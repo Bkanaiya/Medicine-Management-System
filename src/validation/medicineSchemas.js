@@ -16,6 +16,10 @@ const medicineBodySchema = z.object({
     is_active: z.boolean().optional()
 });
 
+const medicineIdParamSchema = z.object({
+    id: z.string().regex(/^[1-9]\d*$/, 'Invalid medicine id')
+});
+
 const createMedicineSchema = z.object({
     body: medicineBodySchema
 });
@@ -27,7 +31,17 @@ const updateMedicineSchema = z.object({
     })
 });
 
+const getMedicineByIdSchema = z.object({
+    params: medicineIdParamSchema
+});
+
+const deleteMedicineSchema = z.object({
+    params: medicineIdParamSchema
+});
+
 module.exports = {
     createMedicineSchema,
-    updateMedicineSchema
+    updateMedicineSchema,
+    getMedicineByIdSchema,
+    deleteMedicineSchema
 };

@@ -13,13 +13,15 @@ const validate = require('../middleware/validate');
 
 const {
     createMedicineSchema,
-    updateMedicineSchema
+    updateMedicineSchema,
+    getMedicineByIdSchema,
+    deleteMedicineSchema
 } = require('../validation/medicineSchemas');
 
 router.get('/', getMedicines);
-router.get('/:id', getMedicineById);
+router.get('/:id', validate(getMedicineByIdSchema), getMedicineById);
 router.post('/', validate(createMedicineSchema), CreateMedicine);
 router.put('/:id', validate(updateMedicineSchema), updateMedicine);
-router.delete('/:id', deleteMedicine);
+router.delete('/:id', validate(deleteMedicineSchema), deleteMedicine);
 
 module.exports = router;

@@ -9,10 +9,19 @@ const {getCategories,
     deleteCategory
 } = require('../controllers/categoryController');
 
+const validate = require('../middleware/validate');
+
+const {
+    getCategoryByIdSchema,
+    createCategorySchema,
+    updateCategorySchema,
+    deleteCategorySchema
+} = require('../validation/categorySchemas');
+
 router.get('/',getCategories);
-router.get('/:id',getCategoryById);
-router.post('/',createCategory);
-router.put('/:id',updateCategory);
-router.delete('/:id',deleteCategory);
+router.get('/:id', validate(getCategoryByIdSchema), getCategoryById);
+router.post('/', validate(createCategorySchema), createCategory);
+router.put('/:id', validate(updateCategorySchema), updateCategory);
+router.delete('/:id', validate(deleteCategorySchema), deleteCategory);
 
 module.exports = router;

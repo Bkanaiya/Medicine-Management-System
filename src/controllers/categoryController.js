@@ -6,14 +6,16 @@ const getCategories = async (req, res) => {
 };
 
 const getCategoryById = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
     const result = await categoryService.getById(id);
 
     res.status(200).json(result);
 };
 
 const createCategory = async (req, res) => {
-    const category = await categoryService.createCategory(req.body);
+    const category = await categoryService.createCategory(
+        req.validatedData.body
+    );
 
     res.status(201).json({
         message: 'Category created successfully',
@@ -22,8 +24,12 @@ const createCategory = async (req, res) => {
 };
 
 const updateCategory = async (req, res) => {
-    const { id } = req.params;
-    const category = await categoryService.updateCategory(id, req.body);
+    const { id } = req.validatedData.params;
+
+    const category = await categoryService.updateCategory(
+        id,
+        req.validatedData.body
+    );
 
     res.status(200).json({
         message: 'Category updated successfully',
@@ -32,7 +38,7 @@ const updateCategory = async (req, res) => {
 };
 
 const deleteCategory = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
     const category = await categoryService.deleteCategory(id);
 
     res.status(200).json({

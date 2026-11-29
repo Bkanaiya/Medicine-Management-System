@@ -1,4 +1,21 @@
 const pool = require('../config/db');
+
+const validateCategoryId = (id) => {
+    const categoryId = Number(id);
+
+    if (
+        typeof id !== 'string' ||
+        !/^[1-9]\d*$/.test(id) ||
+        !Number.isSafeInteger(categoryId)
+    ) {
+        const error = new Error('Invalid category id');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return categoryId;
+};
+
 const translateCategoryDatabaseError = (error, operation) => {
     if (error.code === '23505') {
         const translatedError = new Error('Category name already exists');
@@ -21,18 +38,9 @@ const getAll = async ()=>{
     const result = await pool.query('Select *from categories');
     return result.rows;
 }
-const getById = async (id) => {
-    const categoryId = Number(id);
 
-    if (
-        !/^\d+$/.test(id) ||
-        !Number.isSafeInteger(categoryId) ||
-        categoryId <= 0
-    ) {
-        const error = new Error('Invalid category id');
-        error.statusCode = 400;
-        throw error;
-    }
+const getById = async (id) => {
+    const categoryId = validateCategoryId(id);
 
     const result = await pool.query(
         'SELECT * FROM categories WHERE id=$1',
@@ -70,13 +78,7 @@ const createCategory = async ({ name, description }) => {
 };
 
 const updateCategory = async (id, { name, description }) => {
-    const categoryId = Number(id);
-
-    if (!Number.isInteger(categoryId) || categoryId <= 0) {
-        const error = new Error('Invalid category id');
-        error.statusCode = 400;
-        throw error;
-    }
+    const categoryId = validateCategoryId(id);
 
     if (typeof name !== 'string' || !name.trim()) {
         const error = new Error('Category name is required');
@@ -105,13 +107,7 @@ const updateCategory = async (id, { name, description }) => {
 };
 
 const deleteCategory = async (id) => {
-    const categoryId = Number(id);
-
-    if (!Number.isInteger(categoryId) || categoryId <= 0) {
-        const error = new Error('Invalid category id');
-        error.statusCode = 400;
-        throw error;
-    }
+    const categoryId = validateCategoryId(id);
 
     let result;
 
@@ -132,7 +128,6 @@ const deleteCategory = async (id) => {
 
     return result.rows[0];
 };
-
 module.exports = {getAll,
     getById,
     createCategory,

@@ -6,7 +6,7 @@ const getMedicines = async (req, res) => {
 };
 
 const getMedicineById = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
     const medicine = await medicineService.getById(id);
 
     res.status(200).json(medicine);
@@ -35,7 +35,7 @@ const updateMedicine = async (req, res) => {
     });
 };
 const deleteMedicine = async (req, res) => {
-    const { id } = req.params;
+    const { id } = req.validatedData.params;
     const medicine = await medicineService.deleteMedicine(id);
 
     res.status(200).json({
@@ -43,7 +43,6 @@ const deleteMedicine = async (req, res) => {
         medicine
     });
 };
-
 module.exports = {
     getMedicines,
     getMedicineById,
