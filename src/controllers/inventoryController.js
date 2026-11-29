@@ -1,3 +1,4 @@
+
 const inventoryService = require('../service/inventoryService');
 
 const createControllerError = (message, statusCode) => {
@@ -12,7 +13,9 @@ const getInventory = async (req, res) => {
 };
 
 const getInventoryById = async (req, res) => {
-    const inventory = await inventoryService.getInventoryById(req.params.id);
+    const { id } = req.validatedData.params;
+
+    const inventory = await inventoryService.getInventoryById(id);
 
     if (!inventory) {
         throw createControllerError('Inventory item not found', 404);
@@ -27,28 +30,10 @@ const getLowStockInventory = async (req, res) => {
 };
 
 const getExpiringInventory = async (req, res) => {
-    const daysInput = req.query.days;
-
-    if (
-        daysInput !== undefined &&
-        !/^\d+$/.test(daysInput)
-    ) {
-        throw createControllerError(
-            'Days must be a positive integer between 1 and 3650',
-            400
-        );
-    }
-
-    const days = daysInput === undefined ? 30 : Number(daysInput);
-
-    if (!Number.isSafeInteger(days) || days <= 0 || days > 3650) {
-        throw createControllerError(
-            'Days must be a positive integer between 1 and 3650',
-            400
-        );
-    }
+    const days = req.validatedData.query.days ?? 30;
 
     const inventory = await inventoryService.getExpiringInventory(days);
+
     res.status(200).json(inventory);
 };
 

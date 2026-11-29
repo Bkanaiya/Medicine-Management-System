@@ -1,3 +1,4 @@
+
 const saleService = require('../service/saleService');
 
 const getSales = async (req, res) => {
@@ -6,12 +7,17 @@ const getSales = async (req, res) => {
 };
 
 const getSaleById = async (req, res) => {
-    const sale = await saleService.getSaleById(req.params.id);
+    const { id } = req.validatedData.params;
+
+    const sale = await saleService.getSaleById(id);
+
     res.status(200).json(sale);
 };
 
 const createSale = async (req, res) => {
-    const sale = await saleService.createSale(req.body);
+    const sale = await saleService.createSale(
+        req.validatedData.body
+    );
 
     res.status(201).json({
         message: 'Sale created successfully',
