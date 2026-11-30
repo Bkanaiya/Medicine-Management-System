@@ -7,6 +7,10 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test": "node --env-file=.env.test --test"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }
