@@ -246,14 +246,17 @@ test('PUT /api/categories/:id should reject a duplicate category name', async ()
                 description: 'First test category'
             });
 
+        assert.equal(createResponse1.status, 201);
         categoryId1 = createResponse1.body.category.id;
 
-        await request(app)
+        const createResponse2 = await request(app)
             .post('/api/categories')
             .send({
                 name: categoryName2,
                 description: 'Second test category'
             });
+
+        assert.equal(createResponse2.status, 201);
 
         const response = await request(app)
             .put(`/api/categories/${categoryId1}`)
@@ -342,6 +345,7 @@ test('DELETE /api/categories/:id should reject an invalid ID', async () => {
 
 test('DELETE /api/categories/:id should return 409 if category is referenced by a medicine', async () => {
     const categoryName = `Test Category ${Date.now()}`;
+    const medicineName = `Test Medicine ${Date.now()}`;
     let medicineId;
 
     try {
@@ -352,12 +356,13 @@ test('DELETE /api/categories/:id should return 409 if category is referenced by 
                 description: 'Category created for delete conflict test'
             });
 
+        assert.equal(createCategoryResponse.status, 201);
         const categoryId = createCategoryResponse.body.category.id;
 
         const createMedicineResponse = await request(app)
             .post('/api/medicines')
             .send({
-                name: `Test Medicine ${Date.now()}`,
+                name: medicineName,
                 brand: 'Test Brand',
                 category_id: categoryId,
                 unit: 'tablet',
@@ -366,6 +371,7 @@ test('DELETE /api/categories/:id should return 409 if category is referenced by 
                 is_active: true
             });
 
+        assert.equal(createMedicineResponse.status, 201);
         medicineId = createMedicineResponse.body.medicine.id;
 
         const response = await request(app)
