@@ -5,24 +5,37 @@ const request = require('supertest');
 const app = require('../../app');
 const pool = require('../../config/db');
 
+
 test('POST /api/suppliers should create a supplier', async () => {
-    const response = await request(app)
-        .post('/api/suppliers')
-        .send({
-            name: 'Integration Test Supplier',
-            phone: '9876543210',
-            email: 'test@supplier.com',
-            address: 'Chennai'
-        });
+    const uniqueId = require('node:crypto').randomUUID();
+    let supplierId;
 
-    assert.equal(response.status, 201);
-    assert.equal(response.body.message, 'Supplier created successfully');
-    assert.equal(response.body.supplier.name, 'Integration Test Supplier');
+    try {
+        const response = await request(app)
+            .post('/api/suppliers')
+            .send({
+                name: `Integration Test Supplier ${uniqueId}`,
+                phone: '9876543210',
+                email: `test-${uniqueId}@supplier.com`,
+                address: 'Chennai'
+            });
 
-    await pool.query(
-        'DELETE FROM suppliers WHERE id = $1',
-        [response.body.supplier.id]
-    );
+        supplierId = response.body.supplier?.id;
+
+        assert.equal(response.status, 201);
+        assert.equal(response.body.message, 'Supplier created successfully');
+        assert.equal(
+            response.body.supplier.name,
+            `Integration Test Supplier ${uniqueId}`
+        );
+    } finally {
+        if (supplierId) {
+            await pool.query(
+                'DELETE FROM suppliers WHERE id = $1',
+                [supplierId]
+            );
+        }
+    }
 });
 
 test('POST /api/suppliers should reject an empty supplier name', async () => {
@@ -60,29 +73,38 @@ test('GET /api/suppliers should return all suppliers', async () => {
 });
 
 test('GET /api/suppliers/:id should return a supplier', async () => {
-    const createResponse = await request(app)
-        .post('/api/suppliers')
-        .send({
-            name: 'Get Supplier Test',
-            phone: '9876543210',
-            email: 'get@supplier.com',
-            address: 'Chennai'
-        });
+    const uniqueId = require('node:crypto').randomUUID();
+    let supplierId;
 
-    const supplierId = createResponse.body.supplier.id;
+    try {
+        const createResponse = await request(app)
+            .post('/api/suppliers')
+            .send({
+                name: `Get Supplier Test ${uniqueId}`,
+                email: `get-${uniqueId}@supplier.com`
+            });
 
-    const response = await request(app)
-        .get(`/api/suppliers/${supplierId}`);
-    
-    // debug:console.log('GET supplier by ID response:', response.body);
-    assert.equal(response.status, 200);
-    assert.equal(response.body.id, supplierId);
-    assert.equal(response.body.name, 'Get Supplier Test');
+        supplierId = createResponse.body.supplier?.id;
 
-    await pool.query(
-        'DELETE FROM suppliers WHERE id = $1',
-        [supplierId]
-    );
+        assert.equal(createResponse.status, 201);
+
+        const response = await request(app)
+            .get(`/api/suppliers/${supplierId}`);
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.id, supplierId);
+        assert.equal(
+            response.body.name,
+            `Get Supplier Test ${uniqueId}`
+        );
+    } finally {
+        if (supplierId) {
+            await pool.query(
+                'DELETE FROM suppliers WHERE id = $1',
+                [supplierId]
+            );
+        }
+    }
 });
 
 test('GET /api/suppliers/:id should return 404 for a nonexistent supplier', async () => {
@@ -99,32 +121,49 @@ test('GET /api/suppliers/:id should reject an invalid ID', async () => {
     assert.equal(response.status, 400);
 });
 
+
 test('PUT /api/suppliers/:id should update a supplier', async () => {
-    const createResponse = await request(app)
-        .post('/api/suppliers')
-        .send({
-            name: 'Supplier Before Update'
-        });
+    const uniqueId = require('node:crypto').randomUUID();
+    let supplierId;
 
-    const supplierId = createResponse.body.supplier.id;
+    try {
+        const createResponse = await request(app)
+            .post('/api/suppliers')
+            .send({
+                name: `Supplier Before Update ${uniqueId}`,
+                email: `before-${uniqueId}@supplier.com`
+            });
 
-    const response = await request(app)
-        .put(`/api/suppliers/${supplierId}`)
-        .send({
-            name: 'Supplier After Update',
-            phone: '9876543210',
-            email: 'updated@supplier.com',
-            address: 'Mumbai'
-        });
+        supplierId = createResponse.body.supplier?.id;
 
-    assert.equal(response.status, 200);
-    assert.equal(response.body.supplier.name, 'Supplier After Update');
-    assert.equal(response.body.supplier.email, 'updated@supplier.com');
+        assert.equal(createResponse.status, 201);
 
-    await pool.query(
-        'DELETE FROM suppliers WHERE id = $1',
-        [supplierId]
-    );
+        const response = await request(app)
+            .put(`/api/suppliers/${supplierId}`)
+            .send({
+                name: `Supplier After Update ${uniqueId}`,
+                phone: '9876543210',
+                email: `updated-${uniqueId}@supplier.com`,
+                address: 'Mumbai'
+            });
+
+        assert.equal(response.status, 200);
+        assert.equal(
+            response.body.supplier.name,
+            `Supplier After Update ${uniqueId}`
+        );
+        assert.equal(
+            response.body.supplier.email,
+            `updated-${uniqueId}@supplier.com`
+        );
+    } finally {
+        if (supplierId) {
+            await pool.query(
+                'DELETE FROM suppliers WHERE id = $1',
+                [supplierId]
+            );
+        }
+    }
 });
 
 test('PUT /api/suppliers/:id should return 404 for a nonexistent supplier', async () => {
@@ -147,74 +186,112 @@ test('PUT /api/suppliers/:id should reject an invalid ID', async () => {
     assert.equal(response.status, 400);
 });
 
+
 test('PUT /api/suppliers/:id should reject an empty supplier name', async () => {
-    const createResponse = await request(app)
-        .post('/api/suppliers')
-        .send({
-            name: 'Supplier For Validation'
-        });
+    const uniqueId = require('node:crypto').randomUUID();
+    let supplierId;
 
-    const supplierId = createResponse.body.supplier.id;
+    try {
+        const createResponse = await request(app)
+            .post('/api/suppliers')
+            .send({
+                name: `Supplier For Validation ${uniqueId}`,
+                email: `validation-${uniqueId}@supplier.com`
+            });
 
-    const response = await request(app)
-        .put(`/api/suppliers/${supplierId}`)
-        .send({
-            name: ''
-        });
+        supplierId = createResponse.body.supplier?.id;
 
-    assert.equal(response.status, 400);
+        assert.equal(createResponse.status, 201);
 
-    await pool.query(
-        'DELETE FROM suppliers WHERE id = $1',
-        [supplierId]
-    );
+        const response = await request(app)
+            .put(`/api/suppliers/${supplierId}`)
+            .send({
+                name: ''
+            });
+
+        assert.equal(response.status, 400);
+    } finally {
+        if (supplierId) {
+            await pool.query(
+                'DELETE FROM suppliers WHERE id = $1',
+                [supplierId]
+            );
+        }
+    }
 });
 
 test('PUT /api/suppliers/:id should reject an invalid email', async () => {
-    const createResponse = await request(app)
-        .post('/api/suppliers')
-        .send({
-            name: 'Supplier For Email Validation'
-        });
+    const uniqueId = require('node:crypto').randomUUID();
+    let supplierId;
 
-    const supplierId = createResponse.body.supplier.id;
+    try {
+        const createResponse = await request(app)
+            .post('/api/suppliers')
+            .send({
+                name: `Supplier For Email Validation ${uniqueId}`,
+                email: `email-validation-${uniqueId}@supplier.com`
+            });
 
-    const response = await request(app)
-        .put(`/api/suppliers/${supplierId}`)
-        .send({
-            name: 'Updated Supplier',
-            email: 'invalid-email'
-        });
+        supplierId = createResponse.body.supplier?.id;
 
-    assert.equal(response.status, 400);
+        assert.equal(createResponse.status, 201);
 
-    await pool.query(
-        'DELETE FROM suppliers WHERE id = $1',
-        [supplierId]
-    );
+        const response = await request(app)
+            .put(`/api/suppliers/${supplierId}`)
+            .send({
+                name: 'Updated Supplier',
+                email: 'invalid-email'
+            });
+
+        assert.equal(response.status, 400);
+    } finally {
+        if (supplierId) {
+            await pool.query(
+                'DELETE FROM suppliers WHERE id = $1',
+                [supplierId]
+            );
+        }
+    }
 });
 
 test('DELETE /api/suppliers/:id should delete a supplier', async () => {
-    const createResponse = await request(app)
-        .post('/api/suppliers')
-        .send({
-            name: 'Supplier To Delete'
-        });
+    const uniqueId = require('node:crypto').randomUUID();
+    let supplierId;
 
-    const supplierId = createResponse.body.supplier.id;
+    try {
+        const createResponse = await request(app)
+            .post('/api/suppliers')
+            .send({
+                name: `Supplier To Delete ${uniqueId}`,
+                email: `delete-${uniqueId}@supplier.com`
+            });
 
-    const response = await request(app)
-        .delete(`/api/suppliers/${supplierId}`);
+        supplierId = createResponse.body.supplier?.id;
 
-    assert.equal(response.status, 200);
-    assert.equal(response.body.supplier.id, supplierId);
+        assert.equal(createResponse.status, 201);
 
-    const dbResult = await pool.query(
-        'SELECT * FROM suppliers WHERE id = $1',
-        [supplierId]
-    );
+        const response = await request(app)
+            .delete(`/api/suppliers/${supplierId}`);
 
-    assert.equal(dbResult.rows.length, 0);
+        assert.equal(response.status, 200);
+        assert.equal(response.body.supplier.id, supplierId);
+
+        const dbResult = await pool.query(
+            'SELECT * FROM suppliers WHERE id = $1',
+            [supplierId]
+        );
+
+        assert.equal(dbResult.rows.length, 0);
+    } finally {
+        // Safety cleanup: normally the API has already deleted this record.
+        // This handles cases where the test fails before deletion succeeds.
+        if (supplierId) {
+            await pool.query(
+                'DELETE FROM suppliers WHERE id = $1',
+                [supplierId]
+            );
+        }
+    }
 });
 
 test('DELETE /api/suppliers/:id should return 404 for a nonexistent supplier', async () => {
@@ -232,43 +309,58 @@ test('DELETE /api/suppliers/:id should reject an invalid ID', async () => {
 });
 
 test('DELETE /api/suppliers/:id should reject deletion if supplier is referenced by a purchase', async () => {
-    // Create supplier
-    const supplierResponse = await request(app)
-        .post('/api/suppliers')
-        .send({
-            name: 'Supplier With Purchase'
-        });
+    const uniqueId = require('node:crypto').randomUUID();
 
-    const supplierId = supplierResponse.body.supplier.id;
+    let supplierId;
+    let purchaseId;
 
-    // Create purchase referencing supplier
-    const purchaseResult = await pool.query(
-        `INSERT INTO purchases (supplier_id, purchase_date, invoice_number, total_amount)
-         VALUES ($1, CURRENT_DATE, $2, $3)
-         RETURNING id`,
-        [supplierId, `TEST-INV-${Date.now()}`, 100]
-    );
+    try {
+        // Create supplier
+        const supplierResponse = await request(app)
+            .post('/api/suppliers')
+            .send({
+                name: `Supplier With Purchase ${uniqueId}`,
+                email: `purchase-${uniqueId}@supplier.com`
+            });
 
-    const purchaseId = purchaseResult.rows[0].id;
+        supplierId = supplierResponse.body.supplier?.id;
 
-    // Attempt to delete supplier
-    const response = await request(app)
-        .delete(`/api/suppliers/${supplierId}`);
+        assert.equal(supplierResponse.status, 201);
 
-    assert.equal(response.status, 409);
-    assert.equal(
-        response.body.message,
-        'Cannot delete supplier because it is referenced by a purchase'
-    );
+        // Create purchase referencing supplier
+        const purchaseResult = await pool.query(
+            `INSERT INTO purchases (supplier_id, purchase_date, invoice_number, total_amount)
+             VALUES ($1, CURRENT_DATE, $2, $3)
+             RETURNING id`,
+            [supplierId, `TEST-INV-${uniqueId}`, 100]
+        );
 
-    // Cleanup
-    await pool.query(
-        'DELETE FROM purchases WHERE id = $1',
-        [purchaseId]
-    );
+        purchaseId = purchaseResult.rows[0].id;
 
-    await pool.query(
-        'DELETE FROM suppliers WHERE id = $1',
-        [supplierId]
-    );
+        // Attempt to delete supplier
+        const response = await request(app)
+            .delete(`/api/suppliers/${supplierId}`);
+
+        assert.equal(response.status, 409);
+        assert.equal(
+            response.body.message,
+            'Cannot delete supplier because it is referenced by a purchase'
+        );
+    } finally {
+        // Delete purchase first because it references the supplier
+        if (purchaseId) {
+            await pool.query(
+                'DELETE FROM purchases WHERE id = $1',
+                [purchaseId]
+            );
+        }
+
+        // Delete supplier after its purchase has been removed
+        if (supplierId) {
+            await pool.query(
+                'DELETE FROM suppliers WHERE id = $1',
+                [supplierId]
+            );
+        }
+    }
 });
