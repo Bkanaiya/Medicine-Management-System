@@ -89,16 +89,28 @@ const updateSupplier = async (id, {name, phone, email, address}) => {
 
 const deleteSupplier = async (id) => {
     const supplierId = validateSupplierId(id);
-    const result = await pool.query(
-        'DELETE FROM suppliers WHERE id = $1 RETURNING *',
-        [supplierId]
-    );
 
-    if (result.rows.length === 0) {
-        throw createServiceError('Supplier not found', 404);
+    try {
+        const result = await pool.query(
+            'DELETE FROM suppliers WHERE id = $1 RETURNING *',
+            [supplierId]
+        );
+
+        if (result.rows.length === 0) {
+            throw createServiceError('Supplier not found', 404);
+        }
+
+        return result.rows[0];
+    } catch (error) {
+        if (error.code === '23503') {
+            throw createServiceError(
+                'Cannot delete supplier because it is referenced by a purchase',
+                409
+            );
+        }
+
+        throw error;
     }
-
-    return result.rows[0];
 };
 
 module.exports = {
