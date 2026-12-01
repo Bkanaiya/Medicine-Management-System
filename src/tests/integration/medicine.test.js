@@ -1,0 +1,628 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const request = require('supertest');
+
+const app = require('../../app');
+const pool = require('../../config/db');
+
+test('POST /api/medicines should create a medicine', async () => {
+    const categoryName = `Test Category ${Date.now()}`;
+    const medicineName = `Test Medicine ${Date.now()}`;
+    let medicineId;
+
+    try {
+        const categoryResponse = await request(app)
+            .post('/api/categories')
+            .send({
+                name: categoryName,
+                description: 'Category for medicine creation test'
+            });
+
+        const categoryId = categoryResponse.body.category.id;
+
+        const response = await request(app)
+            .post('/api/medicines')
+            .send({
+                name: medicineName,
+                brand: 'Test Brand',
+                category_id: categoryId,
+                unit: 'tablet',
+                selling_price: 10,
+                prescription_required: false,
+                is_active: true
+            });
+
+        medicineId = response.body.medicine.id;
+
+        assert.equal(response.status, 201);
+        assert.equal(response.body.message, 'Medicine created successfully');
+        assert.equal(response.body.medicine.name, medicineName);
+        assert.equal(response.body.medicine.brand, 'Test Brand');
+        assert.equal(response.body.medicine.category_id, categoryId);
+        assert.equal(response.body.medicine.unit, 'tablet');
+        assert.equal(Number(response.body.medicine.selling_price), 10);
+    } finally {
+        if (medicineId) {
+            await pool.query(
+                'DELETE FROM medicines WHERE id = $1',
+                [medicineId]
+            );
+        }
+
+        await pool.query(
+            'DELETE FROM categories WHERE name = $1',
+            [categoryName]
+        );
+    }
+});
+
+test('POST /api/medicines should reject an empty medicine name', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: '',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('POST /api/medicines should reject a nonexistent category ID', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 999999,
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 404);
+});
+
+test('POST /api/medicines should reject a negative selling price', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            selling_price: -10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('POST /api/medicines should reject a non-numeric category ID', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 'abc',
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('POST /api/medicines should reject a missing unit', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('POST /api/medicines should reject an empty unit', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: '',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('POST /api/medicines should reject a whitespace-only unit', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: '   ',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('POST /api/medicines should reject a missing selling price', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('POST /api/medicines should reject a whitespace-only medicine name', async () => {
+    const response = await request(app)
+        .post('/api/medicines')
+        .send({
+            name: '   ',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('GET /api/medicines should return all medicines', async () => {
+    const categoryName = `Test Category ${Date.now()}`;
+    const medicineName = `Test Medicine ${Date.now()}`;
+    let medicineId;
+
+    try {
+        const categoryResponse = await request(app)
+            .post('/api/categories')
+            .send({
+                name: categoryName,
+                description: 'Category for medicine GET test'
+            });
+
+        const categoryId = categoryResponse.body.category.id;
+
+        const medicineResponse = await request(app)
+            .post('/api/medicines')
+            .send({
+                name: medicineName,
+                brand: 'Test Brand',
+                category_id: categoryId,
+                unit: 'tablet',
+                selling_price: 10,
+                prescription_required: false,
+                is_active: true
+            });
+
+        medicineId = medicineResponse.body.medicine.id;
+
+        const response = await request(app)
+            .get('/api/medicines');
+
+        assert.equal(response.status, 200);
+        assert.ok(Array.isArray(response.body));
+        assert.ok(
+            response.body.some(medicine => medicine.name === medicineName)
+        );
+    } finally {
+        if (medicineId) {
+            await pool.query(
+                'DELETE FROM medicines WHERE id = $1',
+                [medicineId]
+            );
+        }
+
+        await pool.query(
+            'DELETE FROM categories WHERE name = $1',
+            [categoryName]
+        );
+    }
+});
+
+test('GET /api/medicines/:id should return a medicine', async () => {
+    const categoryName = `Test Category ${Date.now()}`;
+    const medicineName = `Test Medicine ${Date.now()}`;
+    let medicineId;
+
+    try {
+        const categoryResponse = await request(app)
+            .post('/api/categories')
+            .send({
+                name: categoryName,
+                description: 'Category for medicine GET by ID test'
+            });
+
+        const categoryId = categoryResponse.body.category.id;
+
+        const medicineResponse = await request(app)
+            .post('/api/medicines')
+            .send({
+                name: medicineName,
+                brand: 'Test Brand',
+                category_id: categoryId,
+                unit: 'tablet',
+                selling_price: 10,
+                prescription_required: false,
+                is_active: true
+            });
+
+        medicineId = medicineResponse.body.medicine.id;
+
+        const response = await request(app)
+            .get(`/api/medicines/${medicineId}`);
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.name, medicineName);
+        assert.equal(response.body.brand, 'Test Brand');
+        assert.equal(response.body.category_id, categoryId);
+        assert.equal(response.body.unit, 'tablet');
+        assert.equal(Number(response.body.selling_price), 10);
+    } finally {
+        if (medicineId) {
+            await pool.query(
+                'DELETE FROM medicines WHERE id = $1',
+                [medicineId]
+            );
+        }
+
+        await pool.query(
+            'DELETE FROM categories WHERE name = $1',
+            [categoryName]
+        );
+    }
+});
+
+test('GET /api/medicines/:id should return 404 for a nonexistent medicine', async () => {
+    const response = await request(app)
+        .get('/api/medicines/999999');
+
+    assert.equal(response.status, 404);
+});
+
+test('GET /api/medicines/:id should reject an invalid ID', async () => {
+    const response = await request(app)
+        .get('/api/medicines/abc');
+
+    assert.equal(response.status, 400);
+});
+
+test('PUT /api/medicines/:id should update a medicine', async () => {
+    const categoryName = `Test Category ${Date.now()}`;
+    const medicineName = `Test Medicine ${Date.now()}`;
+    let medicineId;
+
+    try {
+        const categoryResponse = await request(app)
+            .post('/api/categories')
+            .send({
+                name: categoryName,
+                description: 'Category for medicine update test'
+            });
+
+        const categoryId = categoryResponse.body.category.id;
+
+        const medicineResponse = await request(app)
+            .post('/api/medicines')
+            .send({
+                name: medicineName,
+                brand: 'Test Brand',
+                category_id: categoryId,
+                unit: 'tablet',
+                selling_price: 10,
+                prescription_required: false,
+                is_active: true
+            });
+
+        medicineId = medicineResponse.body.medicine.id;
+
+        const updatedName = `${medicineName} Updated`;
+
+        const response = await request(app)
+            .put(`/api/medicines/${medicineId}`)
+            .send({
+                name: updatedName,
+                brand: 'Updated Brand',
+                category_id: categoryId,
+                unit: 'capsule',
+                selling_price: 15,
+                prescription_required: true,
+                is_active: true
+            });
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.message, 'Medicine updated successfully');
+        assert.equal(response.body.medicine.name, updatedName);
+        assert.equal(response.body.medicine.brand, 'Updated Brand');
+        assert.equal(response.body.medicine.unit, 'capsule');
+        assert.equal(Number(response.body.medicine.selling_price), 15);
+        assert.equal(response.body.medicine.prescription_required, true);
+    } finally {
+        if (medicineId) {
+            await pool.query(
+                'DELETE FROM medicines WHERE id = $1',
+                [medicineId]
+            );
+        }
+
+        await pool.query(
+            'DELETE FROM categories WHERE name = $1',
+            [categoryName]
+        );
+    }
+});
+
+test('PUT /api/medicines/:id should return 404 for a nonexistent medicine', async () => {
+    const response = await request(app)
+        .put('/api/medicines/999999')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 404);
+});
+
+test('PUT /api/medicines/:id should reject an invalid ID', async () => {
+    const response = await request(app)
+        .put('/api/medicines/abc')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('PUT /api/medicines/:id should reject an empty medicine name', async () => {
+    const response = await request(app)
+        .put('/api/medicines/1')
+        .send({
+            name: '',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('PUT /api/medicines/:id should reject a nonexistent category ID', async () => {
+    const response = await request(app)
+        .put('/api/medicines/1')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 999999,
+            unit: 'tablet',
+            selling_price: 10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 404);
+});
+
+test('PUT /api/medicines/:id should reject a negative selling price', async () => {
+    const response = await request(app)
+        .put('/api/medicines/1')
+        .send({
+            name: 'Test Medicine',
+            brand: 'Test Brand',
+            category_id: 1,
+            unit: 'tablet',
+            selling_price: -10,
+            prescription_required: false,
+            is_active: true
+        });
+
+    assert.equal(response.status, 400);
+});
+
+test('DELETE /api/medicines/:id should delete a medicine', async () => {
+    const categoryResult = await pool.query(
+        `INSERT INTO categories (name)
+         VALUES ($1)
+         RETURNING id`,
+        ['Delete Medicine Test Category']
+    );
+
+    const categoryId = categoryResult.rows[0].id;
+
+    const medicineResult = await pool.query(
+        `INSERT INTO medicines (name, category_id, unit, selling_price)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        ['Delete Medicine Test', categoryId, 'tablet', 10]
+    );
+
+    const medicineId = medicineResult.rows[0].id;
+
+    try {
+        const response = await request(app)
+            .delete(`/api/medicines/${medicineId}`);
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.message, 'Medicine deleted successfully');
+    } finally {
+        await pool.query(
+            'DELETE FROM medicines WHERE id = $1',
+            [medicineId]
+        );
+
+        await pool.query(
+            'DELETE FROM categories WHERE id = $1',
+            [categoryId]
+        );
+    }
+});
+
+test('DELETE /api/medicines/:id should return 404 for a nonexistent medicine', async () => {
+    const categoryResult = await pool.query(
+        `INSERT INTO categories (name)
+         VALUES ($1)
+         RETURNING id`,
+        ['Delete Not Found Test Category']
+    );
+
+    const categoryId = categoryResult.rows[0].id;
+
+    const medicineResult = await pool.query(
+        `INSERT INTO medicines (name, category_id, unit, selling_price)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        ['Delete Not Found Test Medicine', categoryId, 'tablet', 10]
+    );
+
+    const medicineId = medicineResult.rows[0].id;
+
+    try {
+        const firstResponse = await request(app)
+            .delete(`/api/medicines/${medicineId}`);
+
+        assert.equal(firstResponse.status, 200);
+
+        const secondResponse = await request(app)
+            .delete(`/api/medicines/${medicineId}`);
+
+        assert.equal(secondResponse.status, 404);
+    } finally {
+        await pool.query(
+            'DELETE FROM medicines WHERE id = $1',
+            [medicineId]
+        );
+
+        await pool.query(
+            'DELETE FROM categories WHERE id = $1',
+            [categoryId]
+        );
+    }
+});
+
+test('DELETE /api/medicines/:id should reject an invalid ID', async () => {
+    const response = await request(app)
+        .delete('/api/medicines/abc');
+
+    assert.equal(response.status, 400);
+});
+
+test('DELETE /api/medicines/:id should return 409 if medicine is referenced by a purchase', async () => {
+    const supplierResult = await pool.query(
+        `INSERT INTO suppliers (name)
+         VALUES ($1)
+         RETURNING id`,
+        ['Delete Conflict Test Supplier']
+    );
+
+    const supplierId = supplierResult.rows[0].id;
+
+    const categoryResult = await pool.query(
+        `INSERT INTO categories (name)
+         VALUES ($1)
+         RETURNING id`,
+        ['Delete Conflict Test Category']
+    );
+
+    const categoryId = categoryResult.rows[0].id;
+
+    const medicineResult = await pool.query(
+        `INSERT INTO medicines (name, category_id, unit, selling_price)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        ['Delete Conflict Test Medicine', categoryId, 'tablet', 10]
+    );
+
+    const medicineId = medicineResult.rows[0].id;
+
+    const purchaseResult = await pool.query(
+        `INSERT INTO purchases (supplier_id, purchase_date, invoice_number, total_amount)
+         VALUES ($1, CURRENT_DATE, $2, $3)
+         RETURNING id`,
+        [supplierId, `TEST-DELETE-${Date.now()}`, 10]
+    );
+
+    const purchaseId = purchaseResult.rows[0].id;
+
+    try {
+        await pool.query(
+            `INSERT INTO purchase_items
+                (purchase_id, medicine_id, batch_number, expiry_date,
+                 quantity_received, quantity_available, unit_cost)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [purchaseId, medicineId, 'TEST-BATCH-DELETE', '2099-12-31', 10, 10, 1]
+        );
+
+        const response = await request(app)
+            .delete(`/api/medicines/${medicineId}`);
+
+        assert.equal(response.status, 409);
+    } finally {
+        await pool.query(
+            'DELETE FROM purchase_items WHERE purchase_id = $1',
+            [purchaseId]
+        );
+
+        await pool.query(
+            'DELETE FROM purchases WHERE id = $1',
+            [purchaseId]
+        );
+
+        await pool.query(
+            'DELETE FROM medicines WHERE id = $1',
+            [medicineId]
+        );
+
+        await pool.query(
+            'DELETE FROM categories WHERE id = $1',
+            [categoryId]
+        );
+
+        await pool.query(
+            'DELETE FROM suppliers WHERE id = $1',
+            [supplierId]
+        );
+    }
+});
