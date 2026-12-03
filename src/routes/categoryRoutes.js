@@ -17,11 +17,40 @@ const {
     updateCategorySchema,
     deleteCategorySchema
 } = require('../validation/categorySchemas');
+const authenticate = require('../middleware/authenticate');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/',getCategories);
-router.get('/:id', validate(getCategoryByIdSchema), getCategoryById);
-router.post('/', validate(createCategorySchema), createCategory);
-router.put('/:id', validate(updateCategorySchema), updateCategory);
-router.delete('/:id', validate(deleteCategorySchema), deleteCategory);
+// View categories: Admin, Pharmacist, Cashier
+router.get('/', authenticate, authorizeRoles('admin', 'pharmacist', 'cashier'), getCategories);
 
+router.get('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    validate(getCategoryByIdSchema),
+    getCategoryById
+);
+
+// Create category: Admin only
+router.post('/',
+    authenticate,
+    authorizeRoles('admin'),
+    validate(createCategorySchema),
+    createCategory
+);
+
+// Update category: Admin only
+router.put('/:id',
+    authenticate,
+    authorizeRoles('admin'),
+    validate(updateCategorySchema),
+    updateCategory
+);
+
+// Delete category: Admin only
+router.delete('/:id',
+    authenticate,
+    authorizeRoles('admin'),
+    validate(deleteCategorySchema),
+    deleteCategory
+);
 module.exports = router;

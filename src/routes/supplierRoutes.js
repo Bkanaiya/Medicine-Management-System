@@ -17,11 +17,42 @@ const {
     updateSupplierSchema,
     deleteSupplierSchema
 } = require('../validation/supplierSchemas');
+const authenticate = require('../middleware/authenticate');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', getSuppliers);
-router.get('/:id', validate(getSupplierByIdSchema), getSupplierById);
-router.post('/', validate(createSupplierSchema), createSupplier);
-router.put('/:id', validate(updateSupplierSchema), updateSupplier);
-router.delete('/:id', validate(deleteSupplierSchema), deleteSupplier);
+// View suppliers: Admin, Pharmacist
+router.get('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    getSuppliers
+);
 
+router.get('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    validate(getSupplierByIdSchema),
+    getSupplierById
+);
+
+// Manage suppliers: Admin only
+router.post('/',
+    authenticate,
+    authorizeRoles('admin'),
+    validate(createSupplierSchema),
+    createSupplier
+);
+
+router.put('/:id',
+    authenticate,
+    authorizeRoles('admin'),
+    validate(updateSupplierSchema),
+    updateSupplier
+);
+
+router.delete('/:id',
+    authenticate,
+    authorizeRoles('admin'),
+    validate(deleteSupplierSchema),
+    deleteSupplier
+);
 module.exports = router;

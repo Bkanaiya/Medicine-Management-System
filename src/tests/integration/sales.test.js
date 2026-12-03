@@ -1,12 +1,46 @@
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const request = require('supertest');
+const supertest = require('supertest');
 
 const app = require('../../app');
 const pool = require('../../config/db');
+const { createTestUser } = require('../helpers/auth');
 
-test('POST /api/sales should create a sale', async () => {
+let testToken;
+
+const request = app => {
+    const agent = supertest(app);
+
+    return {
+        get: path => agent.get(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        post: path => agent.post(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        put: path => agent.put(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        delete: path => agent.delete(path)
+            .set('Authorization', `Bearer ${testToken}`)
+    };
+};
+
+const testWithAdmin = (name, fn) => {
+    test(name, async (...args) => {
+        const testUser = await createTestUser('admin');
+        testToken = testUser.token;
+
+        try {
+            await fn(...args);
+        } finally {
+            testToken = undefined;
+            await testUser.cleanup();
+        }
+    });
+};
+
+testWithAdmin('POST /api/sales should create a sale', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -174,7 +208,7 @@ test('POST /api/sales should create a sale', async () => {
     }
 });
 
-test('POST /api/sales should prevent overselling during concurrent sales', async () => {
+testWithAdmin('POST /api/sales should prevent overselling during concurrent sales', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -373,7 +407,7 @@ test('POST /api/sales should prevent overselling during concurrent sales', async
     }
 });
 
-test('POST /api/sales should reject a sale when stock is insufficient', async () => {
+testWithAdmin('POST /api/sales should reject a sale when stock is insufficient', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -508,7 +542,7 @@ test('POST /api/sales should reject a sale when stock is insufficient', async ()
 });
 
 
-test('POST /api/sales should reject an expired medicine batch', async () => {
+testWithAdmin('POST /api/sales should reject an expired medicine batch', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -643,7 +677,7 @@ test('POST /api/sales should reject an expired medicine batch', async () => {
 });
 
 
-test('POST /api/sales should reject an inactive medicine', async () => {
+testWithAdmin('POST /api/sales should reject an inactive medicine', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -792,7 +826,7 @@ test('POST /api/sales should reject an inactive medicine', async () => {
     }
 });
 
-test('POST /api/sales should return 404 for a nonexistent purchase item', async () => {
+testWithAdmin('POST /api/sales should return 404 for a nonexistent purchase item', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -809,7 +843,7 @@ test('POST /api/sales should return 404 for a nonexistent purchase item', async 
     assert.equal(response.body.message, 'Purchase item not found');
 });
 
-test('POST /api/sales should reject duplicate purchase item IDs', async () => {
+testWithAdmin('POST /api/sales should reject duplicate purchase item IDs', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -836,7 +870,7 @@ test('POST /api/sales should reject duplicate purchase item IDs', async () => {
     );
 });
 
-test('POST /api/sales should reject a zero quantity', async () => {
+testWithAdmin('POST /api/sales should reject a zero quantity', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -859,7 +893,7 @@ test('POST /api/sales should reject a zero quantity', async () => {
     );
 });
 
-test('POST /api/sales should reject a fractional quantity', async () => {
+testWithAdmin('POST /api/sales should reject a fractional quantity', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -882,7 +916,7 @@ test('POST /api/sales should reject a fractional quantity', async () => {
     );
 });
 
-test('POST /api/sales should reject a missing payment method', async () => {
+testWithAdmin('POST /api/sales should reject a missing payment method', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -904,7 +938,7 @@ test('POST /api/sales should reject a missing payment method', async () => {
     );
 });
 
-test('POST /api/sales should reject an empty payment method', async () => {
+testWithAdmin('POST /api/sales should reject an empty payment method', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -929,7 +963,7 @@ test('POST /api/sales should reject an empty payment method', async () => {
     );
 });
 
-test('POST /api/sales should reject a whitespace-only payment method', async () => {
+testWithAdmin('POST /api/sales should reject a whitespace-only payment method', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -954,7 +988,7 @@ test('POST /api/sales should reject a whitespace-only payment method', async () 
     );
 });
 
-test('POST /api/sales should reject a payment method exceeding 30 characters', async () => {
+testWithAdmin('POST /api/sales should reject a payment method exceeding 30 characters', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -979,7 +1013,7 @@ test('POST /api/sales should reject a payment method exceeding 30 characters', a
     );
 });
 
-test('POST /api/sales should reject an empty items array', async () => {
+testWithAdmin('POST /api/sales should reject an empty items array', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -999,7 +1033,7 @@ test('POST /api/sales should reject an empty items array', async () => {
     );
 });
 
-test('POST /api/sales should reject a missing items field', async () => {
+testWithAdmin('POST /api/sales should reject a missing items field', async () => {
     const response = await request(app)
         .post('/api/sales')
         .send({
@@ -1016,7 +1050,7 @@ test('POST /api/sales should reject a missing items field', async () => {
     );
 });
 
-test('GET /api/sales should return all sales', async () => {
+testWithAdmin('GET /api/sales should return all sales', async () => {
     const response = await request(app)
         .get('/api/sales');
 
@@ -1024,7 +1058,7 @@ test('GET /api/sales should return all sales', async () => {
     assert.ok(Array.isArray(response.body));
 });
 
-test('POST /api/sales should create a sale with multiple items', async () => {
+testWithAdmin('POST /api/sales should create a sale with multiple items', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1199,7 +1233,7 @@ test('POST /api/sales should create a sale with multiple items', async () => {
     }
 });
 
-test('POST /api/sales should rollback the transaction when one item has insufficient stock', async () => {
+testWithAdmin('POST /api/sales should rollback the transaction when one item has insufficient stock', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1377,7 +1411,7 @@ test('POST /api/sales should rollback the transaction when one item has insuffic
     }
 });
 
-test('GET /api/sales/:id should return a sale with its items', async () => {
+testWithAdmin('GET /api/sales/:id should return a sale with its items', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1543,7 +1577,7 @@ test('GET /api/sales/:id should return a sale with its items', async () => {
     }
 });
 
-test('GET /api/sales/:id should return 404 for a nonexistent sale', async () => {
+testWithAdmin('GET /api/sales/:id should return 404 for a nonexistent sale', async () => {
     const response = await request(app)
         .get('/api/sales/2147483647');
 
@@ -1551,7 +1585,7 @@ test('GET /api/sales/:id should return 404 for a nonexistent sale', async () => 
     assert.equal(response.body.message, 'Sale not found');
 });
 
-test('GET /api/sales/:id should reject an invalid ID', async () => {
+testWithAdmin('GET /api/sales/:id should reject an invalid ID', async () => {
     const response = await request(app)
         .get('/api/sales/abc');
 

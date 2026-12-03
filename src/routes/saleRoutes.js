@@ -1,4 +1,3 @@
-
 const express = require('express');
 const router = express.Router();
 
@@ -14,9 +13,28 @@ const {
     getSaleByIdSchema,
     createSaleSchema
 } = require('../validation/saleSchemas');
+const authenticate = require('../middleware/authenticate');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', getSales);
-router.get('/:id', validate(getSaleByIdSchema), getSaleById);
-router.post('/', validate(createSaleSchema), createSale);
+// View sales: Admin, Pharmacist, Cashier
+router.get('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    getSales
+);
 
+router.get('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    validate(getSaleByIdSchema),
+    getSaleById
+);
+
+// Create sale: Admin, Pharmacist, Cashier
+router.post('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    validate(createSaleSchema),
+    createSale
+);
 module.exports = router;

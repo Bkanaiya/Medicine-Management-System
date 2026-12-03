@@ -1,17 +1,42 @@
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+const crypto = require('node:crypto');
 
 const app = require('../../app');
 const pool = require('../../config/db');
+const { createTestUser } = require('../helpers/auth');
 
+const testWithAdmin = (name, fn) => {
+    test(name, async (...args) => {
+        const testUser = await createTestUser('admin');
 
-test('POST /api/suppliers should create a supplier', async () => {
-    const uniqueId = require('node:crypto').randomUUID();
+        const api = {
+            get: path => request(app).get(path)
+                .set('Authorization', `Bearer ${testUser.token}`),
+            post: path => request(app).post(path)
+                .set('Authorization', `Bearer ${testUser.token}`),
+            put: path => request(app).put(path)
+                .set('Authorization', `Bearer ${testUser.token}`),
+            delete: path => request(app).delete(path)
+                .set('Authorization', `Bearer ${testUser.token}`)
+        };
+
+        try {
+            await fn(api, ...args);
+        } finally {
+            await testUser.cleanup();
+        }
+    });
+};
+
+testWithAdmin('POST /api/suppliers should create a supplier', async (api) => {
+    const uniqueId = crypto.randomUUID();
     let supplierId;
 
     try {
-        const response = await request(app)
+        const response = await api
             .post('/api/suppliers')
             .send({
                 name: `Integration Test Supplier ${uniqueId}`,
@@ -38,8 +63,8 @@ test('POST /api/suppliers should create a supplier', async () => {
     }
 });
 
-test('POST /api/suppliers should reject an empty supplier name', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/suppliers should reject an empty supplier name', async (api) => {
+    const response = await api
         .post('/api/suppliers')
         .send({
             name: '',
@@ -51,8 +76,8 @@ test('POST /api/suppliers should reject an empty supplier name', async () => {
     assert.equal(response.status, 400);
 });
 
-test('POST /api/suppliers should reject an invalid email', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/suppliers should reject an invalid email', async (api) => {
+    const response = await api
         .post('/api/suppliers')
         .send({
             name: 'Invalid Email Supplier',
@@ -64,20 +89,20 @@ test('POST /api/suppliers should reject an invalid email', async () => {
     assert.equal(response.status, 400);
 });
 
-test('GET /api/suppliers should return all suppliers', async () => {
-    const response = await request(app)
+testWithAdmin('GET /api/suppliers should return all suppliers', async (api) => {
+    const response = await api
         .get('/api/suppliers');
 
     assert.equal(response.status, 200);
     assert.ok(Array.isArray(response.body));
 });
 
-test('GET /api/suppliers/:id should return a supplier', async () => {
-    const uniqueId = require('node:crypto').randomUUID();
+testWithAdmin('GET /api/suppliers/:id should return a supplier', async (api) => {
+    const uniqueId = crypto.randomUUID();
     let supplierId;
 
     try {
-        const createResponse = await request(app)
+        const createResponse = await api
             .post('/api/suppliers')
             .send({
                 name: `Get Supplier Test ${uniqueId}`,
@@ -88,7 +113,7 @@ test('GET /api/suppliers/:id should return a supplier', async () => {
 
         assert.equal(createResponse.status, 201);
 
-        const response = await request(app)
+        const response = await api
             .get(`/api/suppliers/${supplierId}`);
 
         assert.equal(response.status, 200);
@@ -107,27 +132,26 @@ test('GET /api/suppliers/:id should return a supplier', async () => {
     }
 });
 
-test('GET /api/suppliers/:id should return 404 for a nonexistent supplier', async () => {
-    const response = await request(app)
+testWithAdmin('GET /api/suppliers/:id should return 404 for a nonexistent supplier', async (api) => {
+    const response = await api
         .get('/api/suppliers/999999');
 
     assert.equal(response.status, 404);
 });
 
-test('GET /api/suppliers/:id should reject an invalid ID', async () => {
-    const response = await request(app)
+testWithAdmin('GET /api/suppliers/:id should reject an invalid ID', async (api) => {
+    const response = await api
         .get('/api/suppliers/abc');
 
     assert.equal(response.status, 400);
 });
 
-
-test('PUT /api/suppliers/:id should update a supplier', async () => {
-    const uniqueId = require('node:crypto').randomUUID();
+testWithAdmin('PUT /api/suppliers/:id should update a supplier', async (api) => {
+    const uniqueId = crypto.randomUUID();
     let supplierId;
 
     try {
-        const createResponse = await request(app)
+        const createResponse = await api
             .post('/api/suppliers')
             .send({
                 name: `Supplier Before Update ${uniqueId}`,
@@ -138,7 +162,7 @@ test('PUT /api/suppliers/:id should update a supplier', async () => {
 
         assert.equal(createResponse.status, 201);
 
-        const response = await request(app)
+        const response = await api
             .put(`/api/suppliers/${supplierId}`)
             .send({
                 name: `Supplier After Update ${uniqueId}`,
@@ -166,8 +190,8 @@ test('PUT /api/suppliers/:id should update a supplier', async () => {
     }
 });
 
-test('PUT /api/suppliers/:id should return 404 for a nonexistent supplier', async () => {
-    const response = await request(app)
+testWithAdmin('PUT /api/suppliers/:id should return 404 for a nonexistent supplier', async (api) => {
+    const response = await api
         .put('/api/suppliers/999999')
         .send({
             name: 'Updated Supplier'
@@ -176,8 +200,8 @@ test('PUT /api/suppliers/:id should return 404 for a nonexistent supplier', asyn
     assert.equal(response.status, 404);
 });
 
-test('PUT /api/suppliers/:id should reject an invalid ID', async () => {
-    const response = await request(app)
+testWithAdmin('PUT /api/suppliers/:id should reject an invalid ID', async (api) => {
+    const response = await api
         .put('/api/suppliers/abc')
         .send({
             name: 'Updated Supplier'
@@ -186,13 +210,12 @@ test('PUT /api/suppliers/:id should reject an invalid ID', async () => {
     assert.equal(response.status, 400);
 });
 
-
-test('PUT /api/suppliers/:id should reject an empty supplier name', async () => {
-    const uniqueId = require('node:crypto').randomUUID();
+testWithAdmin('PUT /api/suppliers/:id should reject an empty supplier name', async (api) => {
+    const uniqueId = crypto.randomUUID();
     let supplierId;
 
     try {
-        const createResponse = await request(app)
+        const createResponse = await api
             .post('/api/suppliers')
             .send({
                 name: `Supplier For Validation ${uniqueId}`,
@@ -203,7 +226,7 @@ test('PUT /api/suppliers/:id should reject an empty supplier name', async () => 
 
         assert.equal(createResponse.status, 201);
 
-        const response = await request(app)
+        const response = await api
             .put(`/api/suppliers/${supplierId}`)
             .send({
                 name: ''
@@ -220,12 +243,12 @@ test('PUT /api/suppliers/:id should reject an empty supplier name', async () => 
     }
 });
 
-test('PUT /api/suppliers/:id should reject an invalid email', async () => {
-    const uniqueId = require('node:crypto').randomUUID();
+testWithAdmin('PUT /api/suppliers/:id should reject an invalid email', async (api) => {
+    const uniqueId = crypto.randomUUID();
     let supplierId;
 
     try {
-        const createResponse = await request(app)
+        const createResponse = await api
             .post('/api/suppliers')
             .send({
                 name: `Supplier For Email Validation ${uniqueId}`,
@@ -236,7 +259,7 @@ test('PUT /api/suppliers/:id should reject an invalid email', async () => {
 
         assert.equal(createResponse.status, 201);
 
-        const response = await request(app)
+        const response = await api
             .put(`/api/suppliers/${supplierId}`)
             .send({
                 name: 'Updated Supplier',
@@ -254,12 +277,12 @@ test('PUT /api/suppliers/:id should reject an invalid email', async () => {
     }
 });
 
-test('DELETE /api/suppliers/:id should delete a supplier', async () => {
-    const uniqueId = require('node:crypto').randomUUID();
+testWithAdmin('DELETE /api/suppliers/:id should delete a supplier', async (api) => {
+    const uniqueId = crypto.randomUUID();
     let supplierId;
 
     try {
-        const createResponse = await request(app)
+        const createResponse = await api
             .post('/api/suppliers')
             .send({
                 name: `Supplier To Delete ${uniqueId}`,
@@ -270,7 +293,7 @@ test('DELETE /api/suppliers/:id should delete a supplier', async () => {
 
         assert.equal(createResponse.status, 201);
 
-        const response = await request(app)
+        const response = await api
             .delete(`/api/suppliers/${supplierId}`);
 
         assert.equal(response.status, 200);
@@ -283,8 +306,7 @@ test('DELETE /api/suppliers/:id should delete a supplier', async () => {
 
         assert.equal(dbResult.rows.length, 0);
     } finally {
-        // Safety cleanup: normally the API has already deleted this record.
-        // This handles cases where the test fails before deletion succeeds.
+        // Safety cleanup if the API deletion did not succeed.
         if (supplierId) {
             await pool.query(
                 'DELETE FROM suppliers WHERE id = $1',
@@ -294,29 +316,29 @@ test('DELETE /api/suppliers/:id should delete a supplier', async () => {
     }
 });
 
-test('DELETE /api/suppliers/:id should return 404 for a nonexistent supplier', async () => {
-    const response = await request(app)
+testWithAdmin('DELETE /api/suppliers/:id should return 404 for a nonexistent supplier', async (api) => {
+    const response = await api
         .delete('/api/suppliers/999999');
 
     assert.equal(response.status, 404);
 });
 
-test('DELETE /api/suppliers/:id should reject an invalid ID', async () => {
-    const response = await request(app)
+testWithAdmin('DELETE /api/suppliers/:id should reject an invalid ID', async (api) => {
+    const response = await api
         .delete('/api/suppliers/abc');
 
     assert.equal(response.status, 400);
 });
 
-test('DELETE /api/suppliers/:id should reject deletion if supplier is referenced by a purchase', async () => {
-    const uniqueId = require('node:crypto').randomUUID();
+testWithAdmin('DELETE /api/suppliers/:id should reject deletion if supplier is referenced by a purchase', async (api) => {
+    const uniqueId = crypto.randomUUID();
 
     let supplierId;
     let purchaseId;
 
     try {
-        // Create supplier
-        const supplierResponse = await request(app)
+        // Create supplier.
+        const supplierResponse = await api
             .post('/api/suppliers')
             .send({
                 name: `Supplier With Purchase ${uniqueId}`,
@@ -327,7 +349,7 @@ test('DELETE /api/suppliers/:id should reject deletion if supplier is referenced
 
         assert.equal(supplierResponse.status, 201);
 
-        // Create purchase referencing supplier
+        // Create purchase referencing supplier.
         const purchaseResult = await pool.query(
             `INSERT INTO purchases (supplier_id, purchase_date, invoice_number, total_amount)
              VALUES ($1, CURRENT_DATE, $2, $3)
@@ -337,8 +359,8 @@ test('DELETE /api/suppliers/:id should reject deletion if supplier is referenced
 
         purchaseId = purchaseResult.rows[0].id;
 
-        // Attempt to delete supplier
-        const response = await request(app)
+        // Attempt to delete supplier.
+        const response = await api
             .delete(`/api/suppliers/${supplierId}`);
 
         assert.equal(response.status, 409);
@@ -347,7 +369,7 @@ test('DELETE /api/suppliers/:id should reject deletion if supplier is referenced
             'Cannot delete supplier because it is referenced by a purchase'
         );
     } finally {
-        // Delete purchase first because it references the supplier
+        // Delete purchase first because it references the supplier.
         if (purchaseId) {
             await pool.query(
                 'DELETE FROM purchases WHERE id = $1',
@@ -355,7 +377,7 @@ test('DELETE /api/suppliers/:id should reject deletion if supplier is referenced
             );
         }
 
-        // Delete supplier after its purchase has been removed
+        // Delete supplier after its purchase has been removed.
         if (supplierId) {
             await pool.query(
                 'DELETE FROM suppliers WHERE id = $1',

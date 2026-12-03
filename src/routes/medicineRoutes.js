@@ -17,11 +17,44 @@ const {
     getMedicineByIdSchema,
     deleteMedicineSchema
 } = require('../validation/medicineSchemas');
+const authenticate = require('../middleware/authenticate');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', getMedicines);
-router.get('/:id', validate(getMedicineByIdSchema), getMedicineById);
-router.post('/', validate(createMedicineSchema), CreateMedicine);
-router.put('/:id', validate(updateMedicineSchema), updateMedicine);
-router.delete('/:id', validate(deleteMedicineSchema), deleteMedicine);
+// View medicines: Admin, Pharmacist, Cashier
+router.get('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    getMedicines
+);
 
+router.get('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    validate(getMedicineByIdSchema),
+    getMedicineById
+);
+
+// Create medicine: Admin, Pharmacist
+router.post('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    validate(createMedicineSchema),
+    CreateMedicine
+);
+
+// Update medicine: Admin, Pharmacist
+router.put('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    validate(updateMedicineSchema),
+    updateMedicine
+);
+
+// Delete medicine: Admin only
+router.delete('/:id',
+    authenticate,
+    authorizeRoles('admin'),
+    validate(deleteMedicineSchema),
+    deleteMedicine
+);
 module.exports = router;

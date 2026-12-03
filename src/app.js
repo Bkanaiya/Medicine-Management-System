@@ -7,6 +7,7 @@ const saleRoutes = require('./routes/saleRoutes');
 const inventoryRoutes = require('./routes/inventoryRoutes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
+const authRoutes = require('./routes/authRoutes');
 
 
 const app = express();
@@ -21,6 +22,7 @@ app.use('/api/suppliers', supplierRoutes);
 app.use('/api/purchases', purchaseRoutes);
 app.use('/api/sales', saleRoutes);
 app.use('/api/inventory', inventoryRoutes);
+app.use('/api/auth', authRoutes);
 
 
 

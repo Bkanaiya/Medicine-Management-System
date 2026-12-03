@@ -1,17 +1,18 @@
 const test = require('node:test');
 const assert =require('node:assert/strict');
 const request = require('supertest');
-
 const app = require('../../app');
 const pool = require('../../config/db');
+const { createTestUser } = require('../helpers/auth');
 
 
 test('POST /api/categories/ should create category',async()=>{
     const categoryName = `test category ${Date.now()}`;
-
+    const testUser = await createTestUser('admin');
     try{
         const response = await request (app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name:categoryName,
                 description:'Created through automated testing'
@@ -29,26 +30,35 @@ test('POST /api/categories/ should create category',async()=>{
             'DELETE FROM categories WHERE name =$1',
             [categoryName]
         );
+        await testUser.cleanup();
     }
 });
 
 test('POST /api/categories should reject an empty category name', async()=>{
-    const response = await request(app)
-        .post('/api/categories')
-        .send({
-            name:'',
-            description: 'Invalid category'
-        });
+    const testUser = await createTestUser('admin');
 
-    assert.equal(response.status,400);
+    try {
+        const response = await request(app)
+            .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
+            .send({
+                name:'',
+                description: 'Invalid category'
+            });
+
+        assert.equal(response.status,400);
+    } finally {
+        await testUser.cleanup();
+    }
 });
 
 test('POST /api/categories should reject a duplicate category name',async()=>{
     const categoryName=`Duplicate Category${Date.now()}`;
-
+    const testUser = await createTestUser('admin');
     try{
         const firstResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name:categoryName,
                 description:'First category'
@@ -58,6 +68,7 @@ test('POST /api/categories should reject a duplicate category name',async()=>{
 
         const secondResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName,
                 description:'Duplicate category'
@@ -72,15 +83,17 @@ test('POST /api/categories should reject a duplicate category name',async()=>{
             'DELETE FROM categories WHERE name = $1',
             [categoryName]
         );
+        await testUser.cleanup();
     }
 });
 
 test('GET /api/categories should return all categories', async () => {
     const categoryName = `GET Test Category ${Date.now()}`;
-
+    const testUser = await createTestUser('admin');
     try {
         const createResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName,
                 description: 'Created for GET integration test'
@@ -89,7 +102,8 @@ test('GET /api/categories should return all categories', async () => {
         assert.equal(createResponse.status, 201);
 
         const response = await request(app)
-            .get('/api/categories');
+            .get('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`);
 
         assert.equal(response.status, 200);
         assert.ok(Array.isArray(response.body));
@@ -109,15 +123,17 @@ test('GET /api/categories should return all categories', async () => {
             'DELETE FROM categories WHERE name = $1',
             [categoryName]
         );
+        await testUser.cleanup();
     }
 });
 
 test('GET /api/categories/:id should return a category',async()=>{
     const categoryName = `ID Test Category ${Date.now()}`;
-
+    const testUser = await createTestUser('admin');
     try{
         const createResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName,
                 description: 'Created for ID integration test'
@@ -127,7 +143,8 @@ test('GET /api/categories/:id should return a category',async()=>{
         const categoryId = createResponse.body.category.id;
 
         const response = await request(app)
-            .get(`/api/categories/${categoryId}`);
+            .get(`/api/categories/${categoryId}`)
+            .set('Authorization', `Bearer ${testUser.token}`);
         //debud : console.log('GET category by ID response:', response.body);
         assert.equal(response.status,200);
         assert.equal(response.body.id,categoryId);
@@ -141,28 +158,45 @@ test('GET /api/categories/:id should return a category',async()=>{
             'DELETE FROM categories Where name = $1',
             [categoryName]
         );
+        await testUser.cleanup();
     }
 });
 
-test('GET /api/categories/:id should return 404 for a nonexistent category',async()=>{
-    const response = await request(app)
-        .get('/api/categories/999999999');
-    assert.equal(response.status,404);
+test('GET /api/categories/:id should return 404 for a nonexistent category', async()=>{
+    const testUser = await createTestUser('admin');
+
+    try {
+        const response = await request(app)
+            .get('/api/categories/999999999')
+            .set('Authorization', `Bearer ${testUser.token}`);
+
+        assert.equal(response.status,404);
+    } finally {
+        await testUser.cleanup();
+    }
 });
 
 test('GET /api/categories/:id should reject an invalid ID', async () => {
-    const response = await request(app)
-        .get('/api/categories/abc');
+    const testUser = await createTestUser('admin');
 
-    assert.equal(response.status, 400);
+    try {
+        const response = await request(app)
+            .get('/api/categories/abc')
+            .set('Authorization', `Bearer ${testUser.token}`);
+
+        assert.equal(response.status, 400);
+    } finally {
+        await testUser.cleanup();
+    }
 });
 
 test('PUT /api/categories/:id should update a category', async () => {
     const categoryName = `Upadate Test Category ${Date.now()}`;
-
+    const testUser = await createTestUser('admin');
     try{
         const createResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName,
                 description:'Orignal description'
@@ -173,6 +207,7 @@ test('PUT /api/categories/:id should update a category', async () => {
 
         const response = await request(app)
             .put(`/api/categories/${categoryId}`)
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: `${categoryName} Updated`,
                 description: 'Updated description'
@@ -208,39 +243,56 @@ test('PUT /api/categories/:id should update a category', async () => {
             `DELETE FROM categories Where name =$1`,
             [categoryName]
         );
+        await testUser.cleanup();
     }
 });
 
-test('PUT /api/categories/:id should return 404 for a nonexistent category',async()=>{
-    const response = await request(app)
-        .put('/api/categories/9999999')
-        .send({
-            name:'Nonexistent Category',
-            description: 'this category doesnot exist'
-        })
+test('PUT /api/categories/:id should return 404 for a nonexistent category', async()=>{
+    const testUser = await createTestUser('admin');
 
-    assert.equal(response.status,404);
+    try {
+        const response = await request(app)
+            .put('/api/categories/9999999')
+            .set('Authorization', `Bearer ${testUser.token}`)
+            .send({
+                name: 'Nonexistent Category',
+                description: 'this category doesnot exist'
+            });
+
+        assert.equal(response.status, 404);
+    } finally {
+        await testUser.cleanup();
+    }
 });
 
-test('PUT /api/categories/:id should reject an invalid ID',async()=>{
-    const response = await request(app)
-        .put('/api/categories/abc')
-        .send({
-            name: 'Invalid ID Category',
-            description: 'this request uses an invaild ID'
-        });
-    
-    assert.equal(response.status,400);
+test('PUT /api/categories/:id should reject an invalid ID', async()=>{
+    const testUser = await createTestUser('admin');
+
+    try {
+        const response = await request(app)
+            .put('/api/categories/abc')
+            .set('Authorization', `Bearer ${testUser.token}`)
+            .send({
+                name: 'Invalid ID Category',
+                description: 'this request uses an invalid ID'
+            });
+
+        assert.equal(response.status, 400);
+    } finally {
+        await testUser.cleanup();
+    }
 });
 
 test('PUT /api/categories/:id should reject a duplicate category name', async () => {
     const categoryName1 = `Test Category A ${Date.now()}`;
     const categoryName2 = `Test Category B ${Date.now()}`;
+    const testUser = await createTestUser('admin');
     let categoryId1;
 
     try {
         const createResponse1 = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName1,
                 description: 'First test category'
@@ -251,6 +303,7 @@ test('PUT /api/categories/:id should reject a duplicate category name', async ()
 
         const createResponse2 = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName2,
                 description: 'Second test category'
@@ -260,6 +313,7 @@ test('PUT /api/categories/:id should reject a duplicate category name', async ()
 
         const response = await request(app)
             .put(`/api/categories/${categoryId1}`)
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName2,
                 description: 'Updated description'
@@ -271,15 +325,18 @@ test('PUT /api/categories/:id should reject a duplicate category name', async ()
             'DELETE FROM categories WHERE name = $1 OR name = $2',
             [categoryName1, categoryName2]
         );
+        await testUser.cleanup();
     }
 });
 
 test('PUT /api/categories/:id should reject an empty category name', async () => {
     const categoryName = `Test Category ${Date.now()}`;
+    const testUser = await createTestUser('admin');
 
     try {
         const createResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName,
                 description: 'Category created for empty name update test'
@@ -289,6 +346,7 @@ test('PUT /api/categories/:id should reject an empty category name', async () =>
 
         const response = await request(app)
             .put(`/api/categories/${categoryId}`)
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: '',
                 description: 'Updated description'
@@ -300,15 +358,18 @@ test('PUT /api/categories/:id should reject an empty category name', async () =>
             'DELETE FROM categories WHERE name = $1',
             [categoryName]
         );
+        await testUser.cleanup();
     }
 });
 
 test('DELETE /api/categories/:id should delete a category', async () => {
     const categoryName = `Test Category ${Date.now()}`;
+    const testUser = await createTestUser('admin');
 
     try {
         const createResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName,
                 description: 'Category created for delete test'
@@ -317,7 +378,8 @@ test('DELETE /api/categories/:id should delete a category', async () => {
         const categoryId = createResponse.body.category.id;
 
         const response = await request(app)
-            .delete(`/api/categories/${categoryId}`);
+            .delete(`/api/categories/${categoryId}`)
+            .set('Authorization', `Bearer ${testUser.token}`);
 
         assert.equal(response.status, 200);
         assert.equal(response.body.message, 'Category deleted successfully');
@@ -326,31 +388,48 @@ test('DELETE /api/categories/:id should delete a category', async () => {
             'DELETE FROM categories WHERE name = $1',
             [categoryName]
         );
+        await testUser.cleanup();
     }
 });
 
 test('DELETE /api/categories/:id should return 404 for a nonexistent category', async () => {
-    const response = await request(app)
-        .delete('/api/categories/999999999');
+    const testUser = await createTestUser('admin');
 
-    assert.equal(response.status, 404);
+    try {
+        const response = await request(app)
+            .delete('/api/categories/999999999')
+            .set('Authorization', `Bearer ${testUser.token}`);
+
+        assert.equal(response.status, 404);
+    } finally {
+        await testUser.cleanup();
+    }
 });
 
 test('DELETE /api/categories/:id should reject an invalid ID', async () => {
-    const response = await request(app)
-        .delete('/api/categories/abc');
+    const testUser = await createTestUser('admin');
 
-    assert.equal(response.status, 400);
+    try {
+        const response = await request(app)
+            .delete('/api/categories/abc')
+            .set('Authorization', `Bearer ${testUser.token}`);
+
+        assert.equal(response.status, 400);
+    } finally {
+        await testUser.cleanup();
+    }
 });
 
 test('DELETE /api/categories/:id should return 409 if category is referenced by a medicine', async () => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
+    const testUser = await createTestUser('admin');
     let medicineId;
 
     try {
         const createCategoryResponse = await request(app)
             .post('/api/categories')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: categoryName,
                 description: 'Category created for delete conflict test'
@@ -361,6 +440,7 @@ test('DELETE /api/categories/:id should return 409 if category is referenced by 
 
         const createMedicineResponse = await request(app)
             .post('/api/medicines')
+            .set('Authorization', `Bearer ${testUser.token}`)
             .send({
                 name: medicineName,
                 brand: 'Test Brand',
@@ -375,7 +455,8 @@ test('DELETE /api/categories/:id should return 409 if category is referenced by 
         medicineId = createMedicineResponse.body.medicine.id;
 
         const response = await request(app)
-            .delete(`/api/categories/${categoryId}`);
+            .delete(`/api/categories/${categoryId}`)
+            .set('Authorization', `Bearer ${testUser.token}`);
 
         assert.equal(response.status, 409);
     } finally {
@@ -384,6 +465,7 @@ test('DELETE /api/categories/:id should return 409 if category is referenced by 
                 'DELETE FROM medicines WHERE id = $1',
                 [medicineId]
             );
+            await testUser.cleanup();
         }
 
         await pool.query(

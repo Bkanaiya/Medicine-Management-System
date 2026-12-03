@@ -15,10 +15,36 @@ const {
     createPurchaseSchema,
     updatePurchaseSchema
 } = require('../validation/purchaseSchemas');
+const authenticate = require('../middleware/authenticate');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', getPurchases);
-router.get('/:id', validate(getPurchaseByIdSchema), getPurchaseById);
-router.post('/', validate(createPurchaseSchema), createPurchase);
-router.put('/:id', validate(updatePurchaseSchema), updatePurchase);
+// View purchases: Admin, Pharmacist
+router.get('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    getPurchases
+);
 
+router.get('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    validate(getPurchaseByIdSchema),
+    getPurchaseById
+);
+
+// Create purchase: Admin, Pharmacist
+router.post('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    validate(createPurchaseSchema),
+    createPurchase
+);
+
+// Update purchase: Admin, Pharmacist
+router.put('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist'),
+    validate(updatePurchaseSchema),
+    updatePurchase
+);
 module.exports = router;

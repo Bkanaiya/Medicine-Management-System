@@ -1,11 +1,46 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const request = require('supertest');
+const supertest = require('supertest');
 
 const app = require('../../app');
 const pool = require('../../config/db');
+const { createTestUser } = require('../helpers/auth');
 
-test('POST /api/purchases should create a purchase', async () => {
+let testToken;
+
+const request = app => {
+    const agent = supertest(app);
+
+    return {
+        get: path => agent.get(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        post: path => agent.post(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        put: path => agent.put(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        delete: path => agent.delete(path)
+            .set('Authorization', `Bearer ${testToken}`)
+    };
+};
+
+const testWithAdmin = (name, fn) => {
+    test(name, async (...args) => {
+        const testUser = await createTestUser('admin');
+        testToken = testUser.token;
+
+        try {
+            await fn(...args);
+        } finally {
+            testToken = undefined;
+            await testUser.cleanup();
+        }
+    });
+};
+
+testWithAdmin('POST /api/purchases should create a purchase', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -126,7 +161,7 @@ test('POST /api/purchases should create a purchase', async () => {
 });
 
 
-test('POST /api/purchases should reject an empty items array', async () => {
+testWithAdmin('POST /api/purchases should reject an empty items array', async () => {
     const response = await request(app)
         .post('/api/purchases')
         .send({
@@ -140,7 +175,7 @@ test('POST /api/purchases should reject an empty items array', async () => {
 });
 
 
-test('POST /api/purchases should return 404 for a nonexistent supplier', async () => {
+testWithAdmin('POST /api/purchases should return 404 for a nonexistent supplier', async () => {
     const response = await request(app)
         .post('/api/purchases')
         .send({
@@ -163,7 +198,7 @@ test('POST /api/purchases should return 404 for a nonexistent supplier', async (
 });
 
 
-test('POST /api/purchases should return 404 for a nonexistent medicine', async () => {
+testWithAdmin('POST /api/purchases should return 404 for a nonexistent medicine', async () => {
     const supplierResult = await pool.query(
         `INSERT INTO suppliers (name)
          VALUES ($1)
@@ -201,7 +236,7 @@ test('POST /api/purchases should return 404 for a nonexistent medicine', async (
     }
 });
 
-test('GET /api/purchases should return all purchases', async () => {
+testWithAdmin('GET /api/purchases should return all purchases', async () => {
     const response = await request(app)
         .get('/api/purchases');
 
@@ -209,7 +244,7 @@ test('GET /api/purchases should return all purchases', async () => {
     assert.ok(Array.isArray(response.body));
 });
 
-test('GET /api/purchases/:id should return a purchase with its items', async () => {
+testWithAdmin('GET /api/purchases/:id should return a purchase with its items', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -325,7 +360,7 @@ test('GET /api/purchases/:id should return a purchase with its items', async () 
     }
 });
 
-test('GET /api/purchases/:id should return 404 for a nonexistent purchase', async () => {
+testWithAdmin('GET /api/purchases/:id should return 404 for a nonexistent purchase', async () => {
     const response = await request(app)
         .get('/api/purchases/999999');
 
@@ -333,14 +368,14 @@ test('GET /api/purchases/:id should return 404 for a nonexistent purchase', asyn
     assert.equal(response.body.message, 'Purchase not found');
 });
 
-test('GET /api/purchases/:id should reject an invalid ID', async () => {
+testWithAdmin('GET /api/purchases/:id should reject an invalid ID', async () => {
     const response = await request(app)
         .get('/api/purchases/abc');
 
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should update a purchase', async () => {
+testWithAdmin('PUT /api/purchases/:id should update a purchase', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -488,7 +523,7 @@ test('PUT /api/purchases/:id should update a purchase', async () => {
     }
 });
 
-test('PUT /api/purchases/:id should return 404 for a nonexistent purchase', async () => {
+testWithAdmin('PUT /api/purchases/:id should return 404 for a nonexistent purchase', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -576,7 +611,7 @@ test('PUT /api/purchases/:id should return 404 for a nonexistent purchase', asyn
     }
 });
 
-test('PUT /api/purchases/:id should reject an invalid ID', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject an invalid ID', async () => {
     const response = await request(app)
         .put('/api/purchases/abc')
         .send({
@@ -597,7 +632,7 @@ test('PUT /api/purchases/:id should reject an invalid ID', async () => {
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should reject a duplicate invoice number', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject a duplicate invoice number', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -779,7 +814,7 @@ test('PUT /api/purchases/:id should reject a duplicate invoice number', async ()
     }
 });
 
-test('PUT /api/purchases/:id should reject an empty items array', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject an empty items array', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -792,7 +827,7 @@ test('PUT /api/purchases/:id should reject an empty items array', async () => {
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should return 404 for a nonexistent supplier', async () => {
+testWithAdmin('PUT /api/purchases/:id should return 404 for a nonexistent supplier', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -814,7 +849,7 @@ test('PUT /api/purchases/:id should return 404 for a nonexistent supplier', asyn
     assert.equal(response.body.message, 'Supplier not found');
 });
 
-test('PUT /api/purchases/:id should return 404 for a nonexistent medicine', async () => {
+testWithAdmin('PUT /api/purchases/:id should return 404 for a nonexistent medicine', async () => {
     const uniqueId = Date.now();
 
     const supplierResult = await pool.query(
@@ -859,7 +894,7 @@ test('PUT /api/purchases/:id should return 404 for a nonexistent medicine', asyn
     }
 });
 
-test('PUT /api/purchases/:id should reject an invalid purchase date', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject an invalid purchase date', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -880,7 +915,7 @@ test('PUT /api/purchases/:id should reject an invalid purchase date', async () =
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should reject an invalid item expiry date', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject an invalid item expiry date', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -901,7 +936,7 @@ test('PUT /api/purchases/:id should reject an invalid item expiry date', async (
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should reject a zero item quantity', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject a zero item quantity', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -922,7 +957,7 @@ test('PUT /api/purchases/:id should reject a zero item quantity', async () => {
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should reject a fractional item quantity', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject a fractional item quantity', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -943,7 +978,7 @@ test('PUT /api/purchases/:id should reject a fractional item quantity', async ()
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should reject a negative item unit cost', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject a negative item unit cost', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -964,7 +999,7 @@ test('PUT /api/purchases/:id should reject a negative item unit cost', async () 
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should reject a non-finite item unit cost', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject a non-finite item unit cost', async () => {
     const response = await request(app)
         .put('/api/purchases/1')
         .send({
@@ -985,7 +1020,7 @@ test('PUT /api/purchases/:id should reject a non-finite item unit cost', async (
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/purchases/:id should accept a zero item unit cost', async () => {
+testWithAdmin('PUT /api/purchases/:id should accept a zero item unit cost', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1134,7 +1169,7 @@ test('PUT /api/purchases/:id should accept a zero item unit cost', async () => {
 });
 
 
-test('PUT /api/purchases/:id should reject updating purchase items referenced by a sale and rollback changes', async () => {
+testWithAdmin('PUT /api/purchases/:id should reject updating purchase items referenced by a sale and rollback changes', async () => {
     const uniqueId = Date.now();
 
     let categoryId;

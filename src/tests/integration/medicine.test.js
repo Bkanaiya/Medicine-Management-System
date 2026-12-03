@@ -4,14 +4,38 @@ const request = require('supertest');
 
 const app = require('../../app');
 const pool = require('../../config/db');
+const { createTestUser } = require('../helpers/auth');
 
-test('POST /api/medicines should create a medicine', async () => {
+const testWithAdmin = (name, fn) => {
+    test(name, async (...args) => {
+        const testUser = await createTestUser('admin');
+
+        const api = {
+            get: path => request(app).get(path)
+                .set('Authorization', `Bearer ${testUser.token}`),
+            post: path => request(app).post(path)
+                .set('Authorization', `Bearer ${testUser.token}`),
+            put: path => request(app).put(path)
+                .set('Authorization', `Bearer ${testUser.token}`),
+            delete: path => request(app).delete(path)
+                .set('Authorization', `Bearer ${testUser.token}`)
+        };
+
+        try {
+            await fn(api, ...args);
+        } finally {
+            await testUser.cleanup();
+        }
+    });
+};
+
+testWithAdmin('POST /api/medicines should create a medicine', async (api) => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
     let medicineId;
 
     try {
-        const categoryResponse = await request(app)
+        const categoryResponse = await api
             .post('/api/categories')
             .send({
                 name: categoryName,
@@ -20,7 +44,7 @@ test('POST /api/medicines should create a medicine', async () => {
 
         const categoryId = categoryResponse.body.category.id;
 
-        const response = await request(app)
+        const response = await api
             .post('/api/medicines')
             .send({
                 name: medicineName,
@@ -56,8 +80,8 @@ test('POST /api/medicines should create a medicine', async () => {
     }
 });
 
-test('POST /api/medicines should reject an empty medicine name', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject an empty medicine name', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: '',
@@ -72,8 +96,8 @@ test('POST /api/medicines should reject an empty medicine name', async () => {
     assert.equal(response.status, 400);
 });
 
-test('POST /api/medicines should reject a nonexistent category ID', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject a nonexistent category ID', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: 'Test Medicine',
@@ -88,8 +112,8 @@ test('POST /api/medicines should reject a nonexistent category ID', async () => 
     assert.equal(response.status, 404);
 });
 
-test('POST /api/medicines should reject a negative selling price', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject a negative selling price', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: 'Test Medicine',
@@ -104,8 +128,8 @@ test('POST /api/medicines should reject a negative selling price', async () => {
     assert.equal(response.status, 400);
 });
 
-test('POST /api/medicines should reject a non-numeric category ID', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject a non-numeric category ID', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: 'Test Medicine',
@@ -120,8 +144,8 @@ test('POST /api/medicines should reject a non-numeric category ID', async () => 
     assert.equal(response.status, 400);
 });
 
-test('POST /api/medicines should reject a missing unit', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject a missing unit', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: 'Test Medicine',
@@ -135,8 +159,8 @@ test('POST /api/medicines should reject a missing unit', async () => {
     assert.equal(response.status, 400);
 });
 
-test('POST /api/medicines should reject an empty unit', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject an empty unit', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: 'Test Medicine',
@@ -151,8 +175,8 @@ test('POST /api/medicines should reject an empty unit', async () => {
     assert.equal(response.status, 400);
 });
 
-test('POST /api/medicines should reject a whitespace-only unit', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject a whitespace-only unit', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: 'Test Medicine',
@@ -167,8 +191,8 @@ test('POST /api/medicines should reject a whitespace-only unit', async () => {
     assert.equal(response.status, 400);
 });
 
-test('POST /api/medicines should reject a missing selling price', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject a missing selling price', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: 'Test Medicine',
@@ -182,8 +206,8 @@ test('POST /api/medicines should reject a missing selling price', async () => {
     assert.equal(response.status, 400);
 });
 
-test('POST /api/medicines should reject a whitespace-only medicine name', async () => {
-    const response = await request(app)
+testWithAdmin('POST /api/medicines should reject a whitespace-only medicine name', async (api) => {
+    const response = await api
         .post('/api/medicines')
         .send({
             name: '   ',
@@ -198,13 +222,13 @@ test('POST /api/medicines should reject a whitespace-only medicine name', async 
     assert.equal(response.status, 400);
 });
 
-test('GET /api/medicines should return all medicines', async () => {
+testWithAdmin('GET /api/medicines should return all medicines', async (api) => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
     let medicineId;
 
     try {
-        const categoryResponse = await request(app)
+        const categoryResponse = await api
             .post('/api/categories')
             .send({
                 name: categoryName,
@@ -213,7 +237,7 @@ test('GET /api/medicines should return all medicines', async () => {
 
         const categoryId = categoryResponse.body.category.id;
 
-        const medicineResponse = await request(app)
+        const medicineResponse = await api
             .post('/api/medicines')
             .send({
                 name: medicineName,
@@ -227,7 +251,7 @@ test('GET /api/medicines should return all medicines', async () => {
 
         medicineId = medicineResponse.body.medicine.id;
 
-        const response = await request(app)
+        const response = await api
             .get('/api/medicines');
 
         assert.equal(response.status, 200);
@@ -250,13 +274,13 @@ test('GET /api/medicines should return all medicines', async () => {
     }
 });
 
-test('GET /api/medicines/:id should return a medicine', async () => {
+testWithAdmin('GET /api/medicines/:id should return a medicine', async (api) => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
     let medicineId;
 
     try {
-        const categoryResponse = await request(app)
+        const categoryResponse = await api
             .post('/api/categories')
             .send({
                 name: categoryName,
@@ -265,7 +289,7 @@ test('GET /api/medicines/:id should return a medicine', async () => {
 
         const categoryId = categoryResponse.body.category.id;
 
-        const medicineResponse = await request(app)
+        const medicineResponse = await api
             .post('/api/medicines')
             .send({
                 name: medicineName,
@@ -279,7 +303,7 @@ test('GET /api/medicines/:id should return a medicine', async () => {
 
         medicineId = medicineResponse.body.medicine.id;
 
-        const response = await request(app)
+        const response = await api
             .get(`/api/medicines/${medicineId}`);
 
         assert.equal(response.status, 200);
@@ -303,27 +327,27 @@ test('GET /api/medicines/:id should return a medicine', async () => {
     }
 });
 
-test('GET /api/medicines/:id should return 404 for a nonexistent medicine', async () => {
-    const response = await request(app)
+testWithAdmin('GET /api/medicines/:id should return 404 for a nonexistent medicine', async (api) => {
+    const response = await api
         .get('/api/medicines/999999');
 
     assert.equal(response.status, 404);
 });
 
-test('GET /api/medicines/:id should reject an invalid ID', async () => {
-    const response = await request(app)
+testWithAdmin('GET /api/medicines/:id should reject an invalid ID', async (api) => {
+    const response = await api
         .get('/api/medicines/abc');
 
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/medicines/:id should update a medicine', async () => {
+testWithAdmin('PUT /api/medicines/:id should update a medicine', async (api) => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
     let medicineId;
 
     try {
-        const categoryResponse = await request(app)
+        const categoryResponse = await api
             .post('/api/categories')
             .send({
                 name: categoryName,
@@ -332,7 +356,7 @@ test('PUT /api/medicines/:id should update a medicine', async () => {
 
         const categoryId = categoryResponse.body.category.id;
 
-        const medicineResponse = await request(app)
+        const medicineResponse = await api
             .post('/api/medicines')
             .send({
                 name: medicineName,
@@ -348,7 +372,7 @@ test('PUT /api/medicines/:id should update a medicine', async () => {
 
         const updatedName = `${medicineName} Updated`;
 
-        const response = await request(app)
+        const response = await api
             .put(`/api/medicines/${medicineId}`)
             .send({
                 name: updatedName,
@@ -382,8 +406,8 @@ test('PUT /api/medicines/:id should update a medicine', async () => {
     }
 });
 
-test('PUT /api/medicines/:id should return 404 for a nonexistent medicine', async () => {
-    const response = await request(app)
+testWithAdmin('PUT /api/medicines/:id should return 404 for a nonexistent medicine', async (api) => {
+    const response = await api
         .put('/api/medicines/999999')
         .send({
             name: 'Test Medicine',
@@ -398,8 +422,8 @@ test('PUT /api/medicines/:id should return 404 for a nonexistent medicine', asyn
     assert.equal(response.status, 404);
 });
 
-test('PUT /api/medicines/:id should reject an invalid ID', async () => {
-    const response = await request(app)
+testWithAdmin('PUT /api/medicines/:id should reject an invalid ID', async (api) => {
+    const response = await api
         .put('/api/medicines/abc')
         .send({
             name: 'Test Medicine',
@@ -414,13 +438,13 @@ test('PUT /api/medicines/:id should reject an invalid ID', async () => {
     assert.equal(response.status, 400);
 });
 
-test('PUT /api/medicines/:id should reject an empty medicine name', async () => {
+testWithAdmin('PUT /api/medicines/:id should reject an empty medicine name', async (api) => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
     let medicineId;
 
     try {
-        const categoryResponse = await request(app)
+        const categoryResponse = await api
             .post('/api/categories')
             .send({
                 name: categoryName,
@@ -430,7 +454,7 @@ test('PUT /api/medicines/:id should reject an empty medicine name', async () => 
         assert.equal(categoryResponse.status, 201);
         const categoryId = categoryResponse.body.category.id;
 
-        const medicineResponse = await request(app)
+        const medicineResponse = await api
             .post('/api/medicines')
             .send({
                 name: medicineName,
@@ -445,7 +469,7 @@ test('PUT /api/medicines/:id should reject an empty medicine name', async () => 
         assert.equal(medicineResponse.status, 201);
         medicineId = medicineResponse.body.medicine.id;
 
-        const response = await request(app)
+        const response = await api
             .put(`/api/medicines/${medicineId}`)
             .send({
                 name: '',
@@ -473,7 +497,7 @@ test('PUT /api/medicines/:id should reject an empty medicine name', async () => 
     }
 });
 
-test("PUT /api/medicines/:id should reject a nonexistent category ID", async () => {
+testWithAdmin("PUT /api/medicines/:id should reject a nonexistent category ID", async (api) => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
 
@@ -481,14 +505,14 @@ test("PUT /api/medicines/:id should reject a nonexistent category ID", async () 
     let medicineId;
 
     try {
-        const categoryResponse = await request(app)
+        const categoryResponse = await api
             .post("/api/categories")
             .send({ name: categoryName });
 
         assert.equal(categoryResponse.status, 201);
         categoryId = categoryResponse.body.category.id;
 
-        const medicineResponse = await request(app)
+        const medicineResponse = await api
             .post("/api/medicines")
             .send({
                 name: medicineName,
@@ -501,7 +525,7 @@ test("PUT /api/medicines/:id should reject a nonexistent category ID", async () 
         assert.equal(medicineResponse.status, 201);
         medicineId = medicineResponse.body.medicine.id;
 
-        const response = await request(app)
+        const response = await api
             .put(`/api/medicines/${medicineId}`)
             .send({
                 name: medicineName,
@@ -527,7 +551,7 @@ test("PUT /api/medicines/:id should reject a nonexistent category ID", async () 
     }
 });
 
-test("PUT /api/medicines/:id should reject a negative selling price", async () => {
+testWithAdmin("PUT /api/medicines/:id should reject a negative selling price", async (api) => {
     const categoryName = `Test Category ${Date.now()}`;
     const medicineName = `Test Medicine ${Date.now()}`;
 
@@ -535,14 +559,14 @@ test("PUT /api/medicines/:id should reject a negative selling price", async () =
     let medicineId;
 
     try {
-        const categoryResponse = await request(app)
+        const categoryResponse = await api
             .post("/api/categories")
             .send({ name: categoryName });
 
         assert.equal(categoryResponse.status, 201);
         categoryId = categoryResponse.body.category.id;
 
-        const medicineResponse = await request(app)
+        const medicineResponse = await api
             .post("/api/medicines")
             .send({
                 name: medicineName,
@@ -555,7 +579,7 @@ test("PUT /api/medicines/:id should reject a negative selling price", async () =
         assert.equal(medicineResponse.status, 201);
         medicineId = medicineResponse.body.medicine.id;
 
-        const response = await request(app)
+        const response = await api
             .put(`/api/medicines/${medicineId}`)
             .send({
                 name: medicineName,
@@ -581,7 +605,7 @@ test("PUT /api/medicines/:id should reject a negative selling price", async () =
     }
 });
 
-test('DELETE /api/medicines/:id should delete a medicine', async () => {
+testWithAdmin('DELETE /api/medicines/:id should delete a medicine', async (api) => {
     const categoryName = `Delete Medicine Test Category ${Date.now()}`;
     const medicineName = `Delete Medicine Test ${Date.now()}`;
     let categoryId;
@@ -606,7 +630,7 @@ test('DELETE /api/medicines/:id should delete a medicine', async () => {
 
         medicineId = medicineResult.rows[0].id;
 
-        const response = await request(app)
+        const response = await api
             .delete(`/api/medicines/${medicineId}`);
 
         assert.equal(response.status, 200);
@@ -628,7 +652,7 @@ test('DELETE /api/medicines/:id should delete a medicine', async () => {
     }
 });
 
-test('DELETE /api/medicines/:id should return 404 for a nonexistent medicine', async () => {
+testWithAdmin('DELETE /api/medicines/:id should return 404 for a nonexistent medicine', async (api) => {
     const categoryName = `Delete Not Found Test Category ${Date.now()}`;
     const medicineName = `Delete Not Found Test Medicine ${Date.now()}`;
     let categoryId;
@@ -653,12 +677,12 @@ test('DELETE /api/medicines/:id should return 404 for a nonexistent medicine', a
 
         medicineId = medicineResult.rows[0].id;
 
-        const firstResponse = await request(app)
+        const firstResponse = await api
             .delete(`/api/medicines/${medicineId}`);
 
         assert.equal(firstResponse.status, 200);
 
-        const secondResponse = await request(app)
+        const secondResponse = await api
             .delete(`/api/medicines/${medicineId}`);
 
         assert.equal(secondResponse.status, 404);
@@ -679,14 +703,14 @@ test('DELETE /api/medicines/:id should return 404 for a nonexistent medicine', a
     }
 });
 
-test('DELETE /api/medicines/:id should reject an invalid ID', async () => {
-    const response = await request(app)
+testWithAdmin('DELETE /api/medicines/:id should reject an invalid ID', async (api) => {
+    const response = await api
         .delete('/api/medicines/abc');
 
     assert.equal(response.status, 400);
 });
 
-test('DELETE /api/medicines/:id should return 409 if medicine is referenced by a purchase', async () => {
+testWithAdmin('DELETE /api/medicines/:id should return 409 if medicine is referenced by a purchase', async (api) => {
     const uniqueId = Date.now();
 
     const supplierName = `Delete Conflict Test Supplier ${uniqueId}`;
@@ -744,7 +768,7 @@ test('DELETE /api/medicines/:id should return 409 if medicine is referenced by a
             [purchaseId, medicineId, `TEST-BATCH-${uniqueId}`, '2099-12-31', 10, 10, 1]
         );
 
-        const response = await request(app)
+        const response = await api
             .delete(`/api/medicines/${medicineId}`);
 
         assert.equal(response.status, 409);

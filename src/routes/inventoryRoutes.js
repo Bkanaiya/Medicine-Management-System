@@ -15,11 +15,39 @@ const {
     getInventoryByIdSchema,
     getExpiringInventorySchema
 } = require('../validation/inventorySchemas');
+const authenticate = require('../middleware/authenticate');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', getInventory);
-router.get('/low-stock', getLowStockInventory);
-router.get('/expiring', validate(getExpiringInventorySchema), getExpiringInventory);
-router.get('/expired', getExpiredInventory);
-router.get('/:id', validate(getInventoryByIdSchema), getInventoryById);
+// View inventory: Admin, Pharmacist, Cashier
+router.get('/',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    getInventory
+);
 
+router.get('/low-stock',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    getLowStockInventory
+);
+
+router.get('/expiring',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    validate(getExpiringInventorySchema),
+    getExpiringInventory
+);
+
+router.get('/expired',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    getExpiredInventory
+);
+
+router.get('/:id',
+    authenticate,
+    authorizeRoles('admin', 'pharmacist', 'cashier'),
+    validate(getInventoryByIdSchema),
+    getInventoryById
+);
 module.exports = router;

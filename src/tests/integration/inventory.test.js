@@ -1,11 +1,45 @@
-const { test } = require('node:test');
+const test = require('node:test');
 const assert = require('node:assert/strict');
-const request = require('supertest');
+const supertest = require('supertest');
 
 const app = require('../../app');
 const pool = require('../../config/db');
+const { createTestUser } = require('../helpers/auth');
 
-test('GET /api/inventory should return all inventory records', async () => {
+let testToken;
+
+const request = app => {
+    const agent = supertest(app);
+
+    return {
+        get: path => agent.get(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        post: path => agent.post(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        put: path => agent.put(path)
+            .set('Authorization', `Bearer ${testToken}`),
+
+        delete: path => agent.delete(path)
+            .set('Authorization', `Bearer ${testToken}`)
+    };
+};
+
+const testWithAdmin = (name, fn) => {
+    test(name, async (...args) => {
+        const testUser = await createTestUser('admin');
+        testToken = testUser.token;
+
+        try {
+            await fn(...args);
+        } finally {
+            testToken = undefined;
+            await testUser.cleanup();
+        }
+    });
+};
+testWithAdmin('GET /api/inventory should return all inventory records', async () => {
     const response = await request(app)
         .get('/api/inventory');
 
@@ -21,7 +55,7 @@ test('GET /api/inventory should return all inventory records', async () => {
     }
 });
 
-test('GET /api/inventory/:id should return an inventory item', async () => {
+testWithAdmin('GET /api/inventory/:id should return an inventory item', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -127,7 +161,7 @@ test('GET /api/inventory/:id should return an inventory item', async () => {
     }
 });
 
-test('GET /api/inventory/:id should return 404 for a nonexistent inventory item', async () => {
+testWithAdmin('GET /api/inventory/:id should return 404 for a nonexistent inventory item', async () => {
     const response = await request(app)
         .get('/api/inventory/999999999');
 
@@ -135,7 +169,7 @@ test('GET /api/inventory/:id should return 404 for a nonexistent inventory item'
     assert.equal(response.body.message, 'Inventory item not found');
 });
 
-test('GET /api/inventory/:id should reject an invalid ID', async () => {
+testWithAdmin('GET /api/inventory/:id should reject an invalid ID', async () => {
     const invalidIds = ['abc', '0', '-1', '1.5', '9007199254740992'];
 
     for (const id of invalidIds) {
@@ -148,7 +182,7 @@ test('GET /api/inventory/:id should reject an invalid ID', async () => {
 });
 
 
-test('GET /api/inventory/low-stock should return medicines at or below reorder level', async () => {
+testWithAdmin('GET /api/inventory/low-stock should return medicines at or below reorder level', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -278,7 +312,7 @@ test('GET /api/inventory/low-stock should return medicines at or below reorder l
 });
 
 
-test('GET /api/inventory/low-stock should include medicines with zero stock', async () => {
+testWithAdmin('GET /api/inventory/low-stock should include medicines with zero stock', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -344,7 +378,7 @@ test('GET /api/inventory/low-stock should include medicines with zero stock', as
 });
 
 
-test('GET /api/inventory/expiring should return batches expiring within the next 30 days by default', async () => {
+testWithAdmin('GET /api/inventory/expiring should return batches expiring within the next 30 days by default', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -467,7 +501,7 @@ test('GET /api/inventory/expiring should return batches expiring within the next
 });
 
 
-test('GET /api/inventory/expiring should respect the custom days parameter', async () => {
+testWithAdmin('GET /api/inventory/expiring should respect the custom days parameter', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -590,7 +624,7 @@ test('GET /api/inventory/expiring should respect the custom days parameter', asy
 });
 
 
-test('GET /api/inventory/expiring should exclude batches with zero available stock', async () => {
+testWithAdmin('GET /api/inventory/expiring should exclude batches with zero available stock', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -712,7 +746,7 @@ test('GET /api/inventory/expiring should exclude batches with zero available sto
 });
 
 
-test('GET /api/inventory/expiring should reject invalid days values', async () => {
+testWithAdmin('GET /api/inventory/expiring should reject invalid days values', async () => {
     const invalidDays = ['0', '-1', '1.5', 'abc', '3651', ''];
 
     for (const days of invalidDays) {
@@ -726,7 +760,7 @@ test('GET /api/inventory/expiring should reject invalid days values', async () =
 });
 
 
-test('GET /api/inventory/expired should return expired batches with available stock', async () => {
+testWithAdmin('GET /api/inventory/expired should return expired batches with available stock', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -842,7 +876,7 @@ test('GET /api/inventory/expired should return expired batches with available st
 });
 
 
-test('GET /api/inventory/expired should exclude batches with zero available stock', async () => {
+testWithAdmin('GET /api/inventory/expired should exclude batches with zero available stock', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -955,7 +989,7 @@ test('GET /api/inventory/expired should exclude batches with zero available stoc
     }
 });
 
-test('GET /api/inventory/expired should exclude batches expiring today', async () => {
+testWithAdmin('GET /api/inventory/expired should exclude batches expiring today', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1085,7 +1119,7 @@ test('GET /api/inventory/expired should exclude batches expiring today', async (
     }
 });
 
-test('GET /api/inventory/expired should exclude future-expiring batches', async () => {
+testWithAdmin('GET /api/inventory/expired should exclude future-expiring batches', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1215,7 +1249,7 @@ test('GET /api/inventory/expired should exclude future-expiring batches', async 
     }
 });
 
-test('GET /api/inventory/expired should return batches ordered by expiry date ascending', async () => {
+testWithAdmin('GET /api/inventory/expired should return batches ordered by expiry date ascending', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1379,7 +1413,7 @@ test('GET /api/inventory/expired should return batches ordered by expiry date as
     }
 });
 
-test('GET /api/inventory/expiring should include batches on both date boundaries', async () => {
+testWithAdmin('GET /api/inventory/expiring should include batches on both date boundaries', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
@@ -1528,7 +1562,7 @@ test('GET /api/inventory/expiring should include batches on both date boundaries
 });
 
 
-test('GET /api/inventory/expiring should return batches ordered by expiry date ascending', async () => {
+testWithAdmin('GET /api/inventory/expiring should return batches ordered by expiry date ascending', async () => {
     const uniqueId = Date.now();
 
     let categoryId;
