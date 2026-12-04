@@ -8,9 +8,13 @@ const inventoryRoutes = require('./routes/inventoryRoutes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./config/swagger');
 
 
 const app = express();
+
+
 
 //Milddleware
 app.use(express.json());
@@ -24,7 +28,8 @@ app.use('/api/sales', saleRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/auth', authRoutes);
 
-
+// Swagger API Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 //Rootendpoint
 app.get('/',(req,res)=>{

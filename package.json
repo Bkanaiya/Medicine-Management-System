@@ -5,6 +5,8 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
   "scripts": {
@@ -14,5 +16,9 @@
   },
   "devDependencies": {
     "supertest": "^7.3.2"
-  }
+  },
+  "overrides": {
+  "glob": "^15.0.0",
+  "minimatch": "^11.0.10"
+}
 }
