@@ -4,6 +4,7 @@
 
 # Allow example environment template
 !.env.example
+!.env.test.example
 
 # Dependencies
 node_modules/
