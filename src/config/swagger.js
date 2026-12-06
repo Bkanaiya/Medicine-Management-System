@@ -13,8 +13,10 @@ const options = {
 
         servers: [
             {
-                url: 'http://localhost:3000',
-                description: 'Local development server',
+                url: process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000',
+                description: process.env.RENDER_EXTERNAL_URL
+                    ? 'Production server'
+                    : 'Local development server',
             },
         ],
 
