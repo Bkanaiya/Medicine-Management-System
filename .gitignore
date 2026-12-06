@@ -1,3 +1,9 @@
+# Environment variables and secrets
 .env
-.env.test
+.env.*
+
+# Allow example environment template
+!.env.example
+
+# Dependencies
 node_modules/
